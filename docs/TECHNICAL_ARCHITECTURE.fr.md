@@ -1,7 +1,7 @@
 *Read this in other languages: [English](TECHNICAL_ARCHITECTURE.md)*
 
 <div align="center">
-  <h1>Architecture Technique : [GAME_NAME]</h1>
+  <h1>Architecture Technique : Key Gardener</h1>
   <p>Vue d'ensemble complète de la stack, des décisions architecturales et de l'organisation du code.</p>
 </div>
 
@@ -83,7 +83,7 @@ L'application fonctionne comme une **Single Page Application (SPA)** utilisant u
 
 ## 3. Le Moteur de Jeu (`frontend/src/game/`)
 
-C'est le cœur interactif de [GAME_NAME]. Totalement indépendant des vues web, il est structuré pour gérer les entités 3D et les entrées clavier avec de hautes performances.
+C'est le cœur interactif de Key Gardener. Totalement indépendant des vues web, il est structuré pour gérer les entités 3D et les entrées clavier avec de hautes performances.
 
 ### Écosystème 3D
 - **Three.js** : Bibliothèque WebGL utilisée pour le rendu du monde (Lumières, Modèles GLTF, Animations procédurales).

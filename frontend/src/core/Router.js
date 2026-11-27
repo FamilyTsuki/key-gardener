@@ -35,6 +35,7 @@ export default class Router {
             { path: "/account", view: AccountView, requiresAuth: true },
             { path: "/faq", view: FaqView, requiresAuth: false },
             { path: "/support", view: DonateView, requiresAuth: false },
+            { path: "/donate", redirect: "/support" },
             { path: "/admin", view: AdminView, requiresAuth: true },
             { path: "/social", view: HubView, requiresAuth: true },
             { path: "/profile", view: ProfileView, requiresAuth: true },
@@ -107,6 +108,13 @@ export default class Router {
         let match = this.routes.find(
             (route) => route.path === location.pathname
         );
+        if (match && match.redirect) {
+            if (loaderTimeout) clearTimeout(loaderTimeout);
+            if (globalLoader) globalLoader.classList.add("hidden");
+            history.replaceState(null, null, match.redirect);
+            this.route();
+            return;
+        }
         if (!match) {
             match = { 
                 path: location.pathname, 

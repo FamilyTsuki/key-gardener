@@ -1,7 +1,7 @@
-# ⌨️ Cahier des Charges : Projet "[GAME_NAME]"
+# ⌨️ Cahier des Charges : Projet "Key Gardener"
 
 ## 1. Présentation du Projet
-**[GAME_NAME]** est un projet hybride innovant combinant un site web interactif et un jeu d'action/survie en 3D. L'objectif est de **ludifier l'apprentissage de la frappe au clavier** via des mécaniques de jeu intenses où le périphérique d'entrée devient le terrain de jeu.
+**Key Gardener** est un projet hybride innovant combinant un site web interactif et un jeu d'action/survie en 3D. L'objectif est de **ludifier l'apprentissage de la frappe au clavier** via des mécaniques de jeu intenses où le périphérique d'entrée devient le terrain de jeu.
 
 ---
 

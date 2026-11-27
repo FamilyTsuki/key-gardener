@@ -163,7 +163,7 @@ const SITEMAP_ROUTES = [
     { path: "/login", freq: "monthly", priority: "0.5" },
     { path: "/register", freq: "monthly", priority: "0.5" },
     { path: "/faq", freq: "monthly", priority: "0.6" },
-    { path: "/donate", freq: "monthly", priority: "0.4" },
+    { path: "/support", freq: "monthly", priority: "0.4" },
     { path: "/legal", freq: "monthly", priority: "0.3" },
 ];
 
@@ -200,7 +200,7 @@ const PAGE_META = {
         descEn: (game) => `Learn how to improve your typing speed and master ${game} with our tips and tricks.`,
         schemaType: "FAQPage",
     },
-    "/donate": {
+    "/support": {
         titleSuffix: "Soutenir le Projet",
         descFr: (game) => `Soutenez le développement de ${game} et aidez-nous à améliorer l'expérience de jeu pour tous.`,
         descEn: (game) => `Support the development of ${game} and help us improve the gaming experience for everyone.`,
@@ -290,7 +290,7 @@ app.get("*", (req, res) => {
         }
 
         const canonicalUrl = `${BASE_URL}${req.path === "/" ? "" : req.path}`;
-        const ogImage = `${BASE_URL}/asset/img/boykisser.gif`;
+        const ogImage = `${BASE_URL}/asset/img/home.webp`;
 
         const { title, descFr, descEn, schemaType } = buildPageMeta(req.path, GAME_NAME);
         const seoTags = buildSeoTags({ title, descFr, descEn, schemaType, canonicalUrl, baseUrl: BASE_URL, ogImage, gameName: GAME_NAME });
@@ -335,6 +335,8 @@ const startServer = async () => {
     }
 };
 
-startServer();
+if (require.main === module) {
+    startServer();
+}
 
 module.exports = app;

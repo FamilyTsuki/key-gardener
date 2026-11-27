@@ -1,7 +1,7 @@
 *Read this in other languages: [Français](USER_MANUAL.fr.md)*
 
 <div align="center">
-  <h1>User Manual: [GAME_NAME]</h1>
+  <h1>User Manual: Key Gardener</h1>
   <p>The official guide to navigating the platform and surviving the typing apocalypse.</p>
 </div>
 
