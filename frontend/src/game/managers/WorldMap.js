@@ -47,36 +47,42 @@ export default class WorldMap {
      * @param {any} playerPosition - The playerPosition.
      */
     update(playerPosition) {
-        this.#mapLayout.forEach((tile) => {
-            if (tile.mesh) {
-                tile.mesh.position.y = tile.baseY;
+        const layout = this.#mapLayout;
+        for (let i = 0; i < layout.length; i++) {
+            const tile = layout[i];
+            if (!tile.mesh) continue;
 
-                if (playerPosition) {
-                    const dx = tile.rawPosition.x - playerPosition.x;
-                    const dy = tile.rawPosition.y - playerPosition.y;
-                    const dist = Math.sqrt(dx * dx + dy * dy);
+            tile.mesh.position.y = tile.baseY;
 
-                    const materials = tile.mesh.material;
-                    let intensity = 1.0;
-                    if (dist > 4) {
-                        intensity = 0.05;
-                    } else if (dist > 2.0) {
-                        intensity = 1.0 - ((dist - 2.0) / 2.0) * 0.95;
-                    }
+            if (playerPosition) {
+                const dx = tile.rawPosition.x - playerPosition.x;
+                const dy = tile.rawPosition.y - playerPosition.y;
+                const distSq = dx * dx + dy * dy;
 
-                    const r = Math.floor(255 * intensity);
-                    const hex = (r << 16) | (r << 8) | r;
-                    materials[0].color.setHex(hex);
-                    materials[1].color.setHex(hex);
+                let intensity = 1.0;
+                if (distSq > 16) {
+                    intensity = 0.05;
+                } else if (distSq > 4) {
+                    const dist = Math.sqrt(distSq);
+                    intensity = 1.0 - ((dist - 2.0) / 2.0) * 0.95;
+                }
 
-                    if (tile.mesh.lineMaterial) {
-                        const lineR = Math.floor(r * 0.2);
-                        const lineHex = (lineR << 16) | (lineR << 8) | lineR;
-                        tile.mesh.lineMaterial.color.setHex(lineHex);
-                    }
+                const r = Math.floor(255 * intensity);
+                if (tile._lastR === r) continue;
+                tile._lastR = r;
+
+                const hex = (r << 16) | (r << 8) | r;
+                const materials = tile.mesh.material;
+                materials[0].color.setHex(hex);
+                materials[1].color.setHex(hex);
+
+                if (tile.mesh.lineMaterial) {
+                    const lineR = Math.floor(r * 0.2);
+                    const lineHex = (lineR << 16) | (lineR << 8) | lineR;
+                    tile.mesh.lineMaterial.color.setHex(lineHex);
                 }
             }
-        });
+        }
     }
 
     /**
@@ -137,30 +143,68 @@ export default class WorldMap {
      * Removes tiles that match a certain condition to free memory.
      * @param {any} predicate - The predicate.
      */
+    _disposeTileMesh(tile) {
+        if (!tile || !tile.mesh) return;
+        this.group.remove(tile.mesh);
+        if (tile.mesh.geometry && !tile.mesh.geometry.userData?.shared) {
+            tile.mesh.geometry.dispose();
+        }
+        if (tile.mesh.material) {
+            const mats = Array.isArray(tile.mesh.material) ? tile.mesh.material : [tile.mesh.material];
+            for (const m of mats) {
+                if (m.map && m.map !== this.stoneTexture) {
+                    m.map.dispose();
+                }
+                m.dispose();
+            }
+        }
+        if (tile.mesh.lineGeometry && !tile.mesh.lineGeometry.userData?.shared) {
+            tile.mesh.lineGeometry.dispose();
+        }
+        if (tile.mesh.lineMaterial) tile.mesh.lineMaterial.dispose();
+        if (tile.lineMesh) this.group.remove(tile.lineMesh);
+        tile.mesh = null;
+    }
+
     removeTiles(predicate) {
         const remainingTiles = [];
         for (let i = 0; i < this.#mapLayout.length; i++) {
             const tile = this.#mapLayout[i];
             if (predicate(tile)) {
-                if (tile.mesh) {
-                    this.group.remove(tile.mesh);
-                    if (tile.mesh.geometry) tile.mesh.geometry.dispose();
-                    if (tile.mesh.material) {
-                        if (Array.isArray(tile.mesh.material)) {
-                            tile.mesh.material.forEach(m => m.dispose());
-                        } else {
-                            tile.mesh.material.dispose();
-                        }
-                    }
-                    if (tile.mesh.lineGeometry) tile.mesh.lineGeometry.dispose();
-                    if (tile.mesh.lineMaterial) tile.mesh.lineMaterial.dispose();
-                    if (tile.lineMesh) this.group.remove(tile.lineMesh);
-                }
+                this._disposeTileMesh(tile);
             } else {
                 remainingTiles.push(tile);
             }
         }
         this.#mapLayout = remainingTiles;
+    }
+
+    dispose() {
+        for (let i = 0; i < this.#mapLayout.length; i++) {
+            this._disposeTileMesh(this.#mapLayout[i]);
+        }
+        this.#mapLayout = [];
+        if (this.group) {
+            this.group.traverse((child) => {
+                if (child.geometry && !child.geometry.userData?.shared) {
+                    child.geometry.dispose();
+                }
+                if (child.material) {
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    for (const m of mats) {
+                        if (m.map && m.map !== this.stoneTexture) m.map.dispose();
+                        m.dispose();
+                    }
+                }
+            });
+            if (this.group.parent) {
+                this.group.parent.remove(this.group);
+            }
+        }
+        if (this.stoneTexture) {
+            this.stoneTexture.dispose();
+            this.stoneTexture = null;
+        }
     }
 
     /**

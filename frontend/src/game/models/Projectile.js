@@ -3,6 +3,21 @@ import * as THREE from "three";
 import DamageObject from "./DamageObject.js";
 import { AudioManager } from "../managers/AudioManager.js";
 
+const _lineGeoCache = new Map();
+const _emissiveColor = new THREE.Color(0xff4400);
+
+function getSharedLineGeometry(spacing) {
+    let geo = _lineGeoCache.get(spacing);
+    if (!geo) {
+        const lineLength = 10 * spacing;
+        geo = new THREE.PlaneGeometry(0.3 * spacing, lineLength);
+        geo.translate(0, -lineLength / 2, 0);
+        geo.userData.shared = true;
+        _lineGeoCache.set(spacing, geo);
+    }
+    return geo;
+}
+
 /**
  * Represents a projectile in the game.
  */
@@ -48,14 +63,12 @@ export default class Projectile extends DamageObject {
         );
         this.scene.add(this.mesh);
         if (this.team !== "player") {
-            const lineLength = 10 * spacing;
-            const lineGeo = new THREE.PlaneGeometry(0.3 * spacing, lineLength);
-            lineGeo.translate(0, -lineLength / 2, 0);
+            const lineGeo = getSharedLineGeometry(spacing);
             this.lineMaterial = new THREE.MeshBasicMaterial({
                 color: 0xff0000,
                 transparent: true,
                 opacity: 0.2,
-                side: THREE.DoubleSide,
+                side: THREE.FrontSide,
             });
             this.lineMesh = new THREE.Mesh(lineGeo, this.lineMaterial);
             this.lineMesh.rotation.x = -Math.PI / 2;
@@ -73,23 +86,17 @@ export default class Projectile extends DamageObject {
         if (modelSource) {
             const model = modelSource.clone();
             model.visible = this.team === "player";
-            model.traverse((child) => {
-                child.visible = true;
-                if (child.isMesh) {
-                    child.material.emissive = new THREE.Color(0xff6600);
-                    child.material.emissiveIntensity = 5;
-                }
-            });
             model.scale.set(0.9, 0.9, 0.9);
             this.mesh.add(model);
             model.traverse((child) => {
-                if (child.isMesh) {
+                child.visible = true;
+                if (child.isMesh && child.material) {
                     child.material = child.material.clone();
-                    child.material.emissive = new THREE.Color(0xff4400);
+                    child.material.emissive.copy(_emissiveColor);
                     child.material.emissiveIntensity = 2;
                 }
-                this.projectileModel = model;
             });
+            this.projectileModel = model;
         }
 
         AudioManager.playSFX("/asset/game_assets/sounds/fire.wav", this.team === "player" ? "player" : "enemy", 0.5);
@@ -115,8 +122,7 @@ export default class Projectile extends DamageObject {
 
                     if (this.lineMesh) {
                         this.scene.remove(this.lineMesh);
-                        this.lineMesh.geometry.dispose();
-                        this.lineMaterial.dispose();
+                        this.lineMesh.visible = false;
                     }
                 }
                 this.position.x += this.velocity.x;
@@ -195,29 +201,26 @@ export default class Projectile extends DamageObject {
         if (this.lineMesh && this.lineMesh.parent) {
             this.scene.remove(this.lineMesh);
         }
-        this.lineMesh = null;
 
         if (this.team !== "player") {
-            const lineLength = 10 * spacing;
-            const lineGeo = new THREE.PlaneGeometry(0.3 * spacing, lineLength);
-            lineGeo.translate(0, -lineLength / 2, 0);
-            this.lineMaterial = new THREE.MeshBasicMaterial({
-                color: 0xff0000,
-                transparent: true,
-                opacity: 0.2,
-                side: THREE.DoubleSide,
-            });
-            this.lineMesh = new THREE.Mesh(lineGeo, this.lineMaterial);
-            this.lineMesh.rotation.x = -Math.PI / 2;
-
-            const angle = Math.atan2(velocity.x, velocity.y);
-            this.lineMesh.rotation.z = angle;
-
-            this.lineMesh.position.set(
-                position.x * spacing,
-                0.1,
-                position.y * spacing
-            );
+            const lineGeo = getSharedLineGeometry(spacing);
+            if (!this.lineMaterial) {
+                this.lineMaterial = new THREE.MeshBasicMaterial({
+                    color: 0xff0000,
+                    transparent: true,
+                    opacity: 0.2,
+                    side: THREE.FrontSide,
+                });
+            }
+            if (!this.lineMesh) {
+                this.lineMesh = new THREE.Mesh(lineGeo, this.lineMaterial);
+                this.lineMesh.rotation.x = -Math.PI / 2;
+            } else {
+                this.lineMesh.geometry = lineGeo;
+            }
+            this.lineMesh.visible = true;
+            this.lineMesh.rotation.z = Math.atan2(velocity.x, velocity.y);
+            this.lineMesh.position.set(position.x * spacing, 0.1, position.y * spacing);
             this.scene.add(this.lineMesh);
         }
 
@@ -237,9 +240,7 @@ export default class Projectile extends DamageObject {
         }
         if (this.lineMesh && this.lineMesh.parent) {
             this.scene.remove(this.lineMesh);
-            this.lineMesh.geometry.dispose();
-            this.lineMaterial.dispose();
-            this.lineMesh = null;
+            this.lineMesh.visible = false;
         }
     }
 
@@ -248,18 +249,18 @@ export default class Projectile extends DamageObject {
      */
     destroy() {
         this.die();
+        if (this.lineMaterial) {
+            this.lineMaterial.dispose();
+            this.lineMaterial = null;
+        }
+        this.lineMesh = null;
         if (this.mesh) {
             this.mesh.traverse((child) => {
-                if (child.isMesh) {
-                    if (child.geometry) {
-                        child.geometry.dispose();
-                    }
-                    if (child.material) {
-                        if (Array.isArray(child.material)) {
-                            child.material.forEach((mat) => mat.dispose());
-                        } else {
-                            child.material.dispose();
-                        }
+                if (child.isMesh && child.material) {
+                    if (Array.isArray(child.material)) {
+                        child.material.forEach((mat) => mat.dispose());
+                    } else {
+                        child.material.dispose();
                     }
                 }
             });

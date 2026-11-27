@@ -131,7 +131,10 @@ export class CaveAnimation {
         this.camera.aspect = window.innerWidth / window.innerHeight;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(window.innerWidth, window.innerHeight);
-        this.scrollController.setupScrollTrigger();
+        clearTimeout(this._resizeDebounce);
+        this._resizeDebounce = setTimeout(() => {
+            this.scrollController.setupScrollTrigger();
+        }, 150);
     }
 
     /**
@@ -140,6 +143,7 @@ export class CaveAnimation {
     startRendering() {
         const renderLoop = () => {
             this.animationFrameId = requestAnimationFrame(renderLoop);
+            if (document.hidden) return;
             
             const time = performance.now() * 0.001;
             if (this.geometryBuilder.starsMaterial && this.geometryBuilder.starsMaterial.userData.uniforms) {
@@ -187,6 +191,7 @@ export class CaveAnimation {
             cancelAnimationFrame(this.animationFrameId);
             this.animationFrameId = null;
         }
+        clearTimeout(this._resizeDebounce);
 
         window.removeEventListener("resize", this.boundHandleResize);
 
@@ -200,7 +205,7 @@ export class CaveAnimation {
         }
 
         this.scene.traverse((object) => {
-            if (object.isMesh) {
+            if (object.isMesh || object.isPoints || object.isLine) {
                 if (object.geometry) {
                     object.geometry.dispose();
                 }

@@ -12,6 +12,7 @@ export class BridgeWordAnimation {
         this.eventCameraLookAt = new THREE.Vector3();
         this.endCameraPos = new THREE.Vector3();
         this.endCameraLookAt = new THREE.Vector3();
+        this._tmpLookAt = new THREE.Vector3();
         
         this.transitionProgress = 0;
         this.transitioningToEvent = false;
@@ -143,8 +144,8 @@ export class BridgeWordAnimation {
         let targetL = intoEvent ? this.eventCameraLookAt : this.endCameraLookAt;
         
         worldPhase.camera.position.lerpVectors(startP, targetP, ease);
-        const currentLookAt = new THREE.Vector3().lerpVectors(startL, targetL, ease);
-        worldPhase.camera.lookAt(currentLookAt);
+        this._tmpLookAt.lerpVectors(startL, targetL, ease);
+        worldPhase.camera.lookAt(this._tmpLookAt);
     }
 
     /**

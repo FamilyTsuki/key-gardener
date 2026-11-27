@@ -263,6 +263,18 @@ export default class Enemy extends Actor {
     }
 
     /**
+     * Releases GPU and UI resources held by this enemy instance.
+     */
+    destroy() {
+        if (this.ui && typeof this.ui.dispose === "function") {
+            this.ui.dispose();
+        }
+        if (this.renderer && typeof this.renderer.destroy === "function") {
+            this.renderer.destroy();
+        }
+    }
+
+    /**
      * Get the tile surface height.
      * @param {any} keyObj - The keyObj.
      */

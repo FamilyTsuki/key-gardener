@@ -6,12 +6,25 @@ import Player from "../models/actors/Player.js";
 import { DialogueBox } from "../ui/DialogueBox.js";
 import { AudioManager } from "../managers/AudioManager.js";
 
+const _sharedBreakTextureLoader = new THREE.TextureLoader();
+let _cachedBreakTexture = null;
+
+function getSharedBreakTexture(onLoad) {
+    if (_cachedBreakTexture) {
+        onLoad(_cachedBreakTexture);
+        return;
+    }
+    _sharedBreakTextureLoader.load('/asset/game_assets/textures/break.webp', (tex) => {
+        _cachedBreakTexture = tex;
+        onLoad(tex);
+    });
+}
+
 export class WorldPhase extends GamePhase {
     constructor(gameEngine, options = {}) {
         super(gameEngine);
         this.worldMap = null;
         this.player = null;
-        this.camera = this.gameEngine.camera;
         this.camera = new THREE.PerspectiveCamera(
             50,
             window.innerWidth / window.innerHeight,
@@ -102,7 +115,6 @@ export class WorldPhase extends GamePhase {
             this.gameEngine.scene,
             worldLayout
         );
-        console.log(this.worldMap);
         this.draw_bg();
 
         const spawnTile = this.worldMap.mapLayout.find(t => t.role === "spawn") || this.worldMap.mapLayout[1];
@@ -202,8 +214,8 @@ export class WorldPhase extends GamePhase {
                     this.camera.lookAt(this.arrivalX, this.targetY, this.arrivalZ);
                     
                     AudioManager.playSFX("/asset/game_assets/sounds/impact.wav", "player", 0.5);
-                const loader = new THREE.TextureLoader();
-                loader.load('/asset/game_assets/textures/break.webp', (texture) => {
+                getSharedBreakTexture((texture) => {
+                    if (!this.gameEngine || !this.gameEngine.scene) return;
                     const geometry = new THREE.PlaneGeometry(2.5, 2.5);
                     const material = new THREE.MeshBasicMaterial({ 
                         map: texture, 
@@ -527,7 +539,25 @@ export class WorldPhase extends GamePhase {
     /**
      * Cleans up the world phase resources and listeners.
      */
+    resize() {
+        if (this.camera) {
+            this.camera.aspect = window.innerWidth / window.innerHeight;
+            this.camera.updateProjectionMatrix();
+        }
+    }
+
+    /**
+     * Cleans up the world phase resources and listeners.
+     */
     cleanup() {
+        if (this.worldAmbiance) {
+            this.worldAmbiance.stop();
+            this.worldAmbiance = null;
+        }
+        if (this.fallSoundSource) {
+            try { this.fallSoundSource.stop(); } catch (_) {}
+            this.fallSoundSource = null;
+        }
         if (this.dialogueTimeout) {
             clearTimeout(this.dialogueTimeout);
             this.dialogueTimeout = null;
@@ -548,7 +578,8 @@ export class WorldPhase extends GamePhase {
         }
 
         if (this.worldMap) {
-            this.gameEngine.scene.remove(this.worldMap.group);
+            this.worldMap.dispose();
+            this.worldMap = null;
         }
 
         if (this.ambientLight) {
@@ -563,7 +594,6 @@ export class WorldPhase extends GamePhase {
         
         if (this.crackMesh) {
             this.gameEngine.scene.remove(this.crackMesh);
-            if (this.crackMesh.material.map) this.crackMesh.material.map.dispose();
             this.crackMesh.material.dispose();
             this.crackMesh.geometry.dispose();
             this.crackMesh = null;

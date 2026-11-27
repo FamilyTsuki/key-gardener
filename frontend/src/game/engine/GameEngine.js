@@ -58,6 +58,9 @@ export class GameEngine {
         this.isRunning = false;
         this.isPaused = false;
         this.lastTime = 0;
+        this._rafId = null;
+        this._loopBound = (time) => this.loop(time);
+        this._savedCamPos = new THREE.Vector3();
         this.gamePhase = null;
         this.currentLevel = 1;
         this.shakeIntensity = 0;
@@ -370,6 +373,7 @@ export class GameEngine {
         }
 
         if (this.renderer) {
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
             this.renderer.setSize(width, height);
         }
 
@@ -389,16 +393,16 @@ export class GameEngine {
         }
 
         this.camera?.lookAt(16, 2, 2);
-        console.log("Resizing canvas...");
     }
 
     /**
      * Starts the game loop.
      */
     start() {
+        if (this.isRunning) return;
         this.isRunning = true;
         this.lastTime = performance.now();
-        requestAnimationFrame((time) => this.loop(time));
+        this._rafId = requestAnimationFrame(this._loopBound);
     }
 
     /**
@@ -406,6 +410,10 @@ export class GameEngine {
      */
     stop() {
         this.isRunning = false;
+        if (this._rafId !== null) {
+            cancelAnimationFrame(this._rafId);
+            this._rafId = null;
+        }
     }
 
     /**
@@ -422,6 +430,14 @@ export class GameEngine {
         }
         if (this.gamePhase && this.gamePhase.cleanup) {
             this.gamePhase.cleanup();
+        }
+        ProjectilePool.clear();
+        if (this.floatingTextManager) {
+            this.floatingTextManager.clear();
+        }
+        if (this.renderer) {
+            this.renderer.dispose();
+            this.renderer = null;
         }
     }
 
@@ -554,7 +570,9 @@ export class GameEngine {
             this.floatingTextManager.update(activeCamera, deltaTime);
         }
 
-        requestAnimationFrame((time) => this.loop(time));
+        if (this.isRunning) {
+            this._rafId = requestAnimationFrame(this._loopBound);
+        }
     }
 
     /**
@@ -570,9 +588,10 @@ export class GameEngine {
 
         if (!activeCamera) return;
 
-        let savedPosition = null;
+        let isShaking = false;
         if (this.shakeIntensity > 0.05) {
-            savedPosition = activeCamera.position.clone();
+            isShaking = true;
+            this._savedCamPos.copy(activeCamera.position);
             activeCamera.position.x += (Math.random() - 0.5) * this.shakeIntensity;
             activeCamera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
             activeCamera.position.z += (Math.random() - 0.5) * this.shakeIntensity;
@@ -583,8 +602,8 @@ export class GameEngine {
 
         this.renderer.render(this.scene, activeCamera);
 
-        if (savedPosition) {
-            activeCamera.position.copy(savedPosition);
+        if (isShaking) {
+            activeCamera.position.copy(this._savedCamPos);
         }
     }
 }

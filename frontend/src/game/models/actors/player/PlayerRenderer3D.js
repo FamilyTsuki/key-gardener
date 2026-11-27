@@ -11,6 +11,9 @@ export class PlayerRenderer3D {
         
         this.mesh = new THREE.Group();
         this.playerModel = null;
+        this._bones = [];
+        this._crouchBones = null;
+        this._isIdleReset = true;
         this.scene.add(this.mesh);
     }
 
@@ -31,12 +34,23 @@ export class PlayerRenderer3D {
             this.playerModel = new THREE.Group();
             this.playerModel.add(rawModel);
 
+            this._bones = [];
             rawModel.traverse((child) => {
                 if (child.isBone) {
                     child.userData.initialPosition = child.position.clone();
                     child.userData.initialRotation = child.rotation.clone();
+                    this._bones.push(child);
                 }
             });
+
+            this._crouchBones = {
+                hips: this.playerModel.getObjectByName("Hips") || this.playerModel.getObjectByName("mixamorigHips"),
+                leftUpLeg: this.playerModel.getObjectByName("LeftUpLeg") || this.playerModel.getObjectByName("mixamorigLeftUpLeg"),
+                rightUpLeg: this.playerModel.getObjectByName("RightUpLeg") || this.playerModel.getObjectByName("mixamorigRightUpLeg"),
+                leftLeg: this.playerModel.getObjectByName("LeftLeg") || this.playerModel.getObjectByName("mixamorigLeftLeg"),
+                rightLeg: this.playerModel.getObjectByName("RightLeg") || this.playerModel.getObjectByName("mixamorigRightLeg"),
+                spine: this.playerModel.getObjectByName("Spine") || this.playerModel.getObjectByName("mixamorigSpine"),
+            };
 
             this.playerModel.scale.set(1.95, 1.95, 1.95);
             this.playerModel.position.y = 0.25;
@@ -79,9 +93,11 @@ export class PlayerRenderer3D {
         if (!this.playerModel) return;
 
         if (movementState.isMoving) {
+            this._isIdleReset = false;
             this.applyJumpAnimation(movementState, startPos, targetPos, pendingWormRepel);
-        } else {
+        } else if (!this._isIdleReset) {
             this.resetAnimation();
+            this._isIdleReset = true;
         }
     }
 
@@ -125,12 +141,13 @@ export class PlayerRenderer3D {
         this.playerModel.rotation.x = this.baseRotationX || 0;
         this.playerModel.scale.set(1.95, 1.95, 1.95);
 
-        this.playerModel.traverse((child) => {
-            if (child.isBone && child.userData.initialRotation) {
-                child.position.copy(child.userData.initialPosition);
-                child.rotation.copy(child.userData.initialRotation);
+        for (let i = 0; i < this._bones.length; i++) {
+            const bone = this._bones[i];
+            if (bone.userData.initialRotation) {
+                bone.position.copy(bone.userData.initialPosition);
+                bone.rotation.copy(bone.userData.initialRotation);
             }
-        });
+        }
     }
 
     /**
@@ -139,14 +156,10 @@ export class PlayerRenderer3D {
      */
     applyCrouch(percentage) {
         if (!this.playerModel) return;
+        this._isIdleReset = false;
         
         const model = this.playerModel;
-        const hips = model.getObjectByName("Hips") || model.getObjectByName("mixamorigHips");
-        const leftUpLeg = model.getObjectByName("LeftUpLeg") || model.getObjectByName("mixamorigLeftUpLeg");
-        const rightUpLeg = model.getObjectByName("RightUpLeg") || model.getObjectByName("mixamorigRightUpLeg");
-        const leftLeg = model.getObjectByName("LeftLeg") || model.getObjectByName("mixamorigLeftLeg");
-        const rightLeg = model.getObjectByName("RightLeg") || model.getObjectByName("mixamorigRightLeg");
-        const spine = model.getObjectByName("Spine") || model.getObjectByName("mixamorigSpine");
+        const { hips, leftUpLeg, rightUpLeg, leftLeg, rightLeg, spine } = this._crouchBones || {};
 
         if (hips && leftUpLeg && rightUpLeg && leftLeg && rightLeg && hips.userData.initialPosition) {
             model.scale.set(1.95, 1.95, 1.95);

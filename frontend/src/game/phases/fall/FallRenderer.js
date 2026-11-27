@@ -11,7 +11,9 @@ export class FallRenderer {
         this.decor = null;
         
         this.scrollingWalls = [];
-        this.particles = [];
+        this.particleMesh = null;
+        this.particlePositions = null;
+        this._particleMatrix = new THREE.Matrix4();
         this.disposables = [];
         this.fallTime = 0;
         this.currentRoll = 0;
@@ -67,7 +69,16 @@ export class FallRenderer {
         for (let i = 0; i < 4; i++) {
             const wallGroupSegment = new THREE.Group();
             wallGroupSegment.position.y = (i * 200) - 400;
-            wallGroupSegment.add(baseWallBack.clone(), baseWallLeft.clone(), baseWallRight.clone());
+            const backClone = baseWallBack.clone();
+            const leftClone = baseWallLeft.clone();
+            const rightClone = baseWallRight.clone();
+            backClone.matrixAutoUpdate = false;
+            backClone.updateMatrix();
+            leftClone.matrixAutoUpdate = false;
+            leftClone.updateMatrix();
+            rightClone.matrixAutoUpdate = false;
+            rightClone.updateMatrix();
+            wallGroupSegment.add(backClone, leftClone, rightClone);
             this.wallContainer.add(wallGroupSegment);
             this.scrollingWalls.push(wallGroupSegment);
         }
@@ -121,16 +132,28 @@ export class FallRenderer {
         this.particleContainer = new THREE.Group();
         scene.add(this.particleContainer);
 
+        const count = 150;
         const lineGeometry = new THREE.CylinderGeometry(0.04, 0.04, 8, 4);
         const lineMaterial = new THREE.MeshBasicMaterial({ color: 0xaaaaaa, transparent: true, opacity: 0.4 });
         this.disposables.push(lineGeometry, lineMaterial);
-        
-        for (let i = 0; i < 150; i++) {
-            const line = new THREE.Mesh(lineGeometry, lineMaterial);
-            line.position.set(Math.random() * 160 - 80, Math.random() * 300 - 200, Math.random() * 160 - 100);
-            this.particleContainer.add(line);
-            this.particles.push(line);
+
+        this.particleMesh = new THREE.InstancedMesh(lineGeometry, lineMaterial, count);
+        this.particlePositions = new Float32Array(count * 3);
+
+        for (let i = 0; i < count; i++) {
+            const x = Math.random() * 160 - 80;
+            const y = Math.random() * 300 - 200;
+            const z = Math.random() * 160 - 100;
+            const idx = i * 3;
+            this.particlePositions[idx] = x;
+            this.particlePositions[idx + 1] = y;
+            this.particlePositions[idx + 2] = z;
+            this._particleMatrix.makeTranslation(x, y, z);
+            this.particleMesh.setMatrixAt(i, this._particleMatrix);
         }
+        this.particleMesh.instanceMatrix.needsUpdate = true;
+        this.particleMesh.frustumCulled = false;
+        this.particleContainer.add(this.particleMesh);
     }
 
     /**
@@ -155,15 +178,26 @@ export class FallRenderer {
      * @param {any} movementDelta - The movementDelta.
      */
     updateScrollingVisuals(movementDelta) {
-        this.scrollingWalls.forEach(wallGroup => {
+        for (let i = 0; i < this.scrollingWalls.length; i++) {
+            const wallGroup = this.scrollingWalls[i];
             wallGroup.position.y += movementDelta;
             if (wallGroup.position.y >= 400) wallGroup.position.y -= 800;
-        });
+        }
 
-        this.particles.forEach(particle => {
-            particle.position.y += movementDelta * 1.5;
-            if (particle.position.y > 60) particle.position.y -= 100;
-        });
+        if (this.particleMesh && this.particlePositions) {
+            const positions = this.particlePositions;
+            const deltaY = movementDelta * 1.5;
+            const count = positions.length / 3;
+            for (let i = 0; i < count; i++) {
+                const idx = i * 3;
+                let y = positions[idx + 1] + deltaY;
+                if (y > 60) y -= 100;
+                positions[idx + 1] = y;
+                this._particleMatrix.makeTranslation(positions[idx], y, positions[idx + 2]);
+                this.particleMesh.setMatrixAt(i, this._particleMatrix);
+            }
+            this.particleMesh.instanceMatrix.needsUpdate = true;
+        }
     }
 
     /**
@@ -208,7 +242,9 @@ export class FallRenderer {
         
         this.disposables.forEach(d => { if (d.dispose) d.dispose(); });
         this.scrollingWalls = [];
-        this.particles = [];
+        this.particleMesh = null;
+        this.particlePositions = null;
+        this._particleMatrix = new THREE.Matrix4();
         this.disposables = [];
     }
 }

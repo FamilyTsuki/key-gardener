@@ -1,6 +1,33 @@
 import * as THREE from "three";
 import ModelLoader from "../../../../core/utils/ModelLoader.js";
 
+const _targetVec = new THREE.Vector3();
+const _currentQuat = new THREE.Quaternion();
+const _targetQuat = new THREE.Quaternion();
+const _sharedEnemyMaterialCache = new Map();
+const _sharedSpawnZoneGeoCache = new Map();
+
+function getSharedEnemyMaterial(color, isSkinned) {
+    const key = `${color}:${isSkinned ? 1 : 0}`;
+    let mat = _sharedEnemyMaterialCache.get(key);
+    if (!mat) {
+        mat = new THREE.MeshLambertMaterial({ color });
+        _sharedEnemyMaterialCache.set(key, mat);
+    }
+    return mat;
+}
+
+function getSharedSpawnZoneGeometry(spacing) {
+    let geo = _sharedSpawnZoneGeoCache.get(spacing);
+    if (!geo) {
+        const size = 1.0 * spacing * 0.9;
+        geo = new THREE.PlaneGeometry(size, size);
+        geo.userData.shared = true;
+        _sharedSpawnZoneGeoCache.set(spacing, geo);
+    }
+    return geo;
+}
+
 export class EnemyRenderer3D {
     constructor(scene, state) {
         this.scene = scene;
@@ -24,14 +51,12 @@ export class EnemyRenderer3D {
      * @param {any} position - The position.
      */
     createSpawnZone(position) {
-        const geoWidth = 1.0 * this.spacing * 0.9;
-        const geoHeight = 1.0 * this.spacing * 0.9;
-        const geometry = new THREE.PlaneGeometry(geoWidth, geoHeight);
+        const geometry = getSharedSpawnZoneGeometry(this.spacing);
         this.spawnZoneMaterial = new THREE.MeshBasicMaterial({
             color: 0xff0000,
             transparent: true,
             opacity: 0.3,
-            side: THREE.DoubleSide
+            side: THREE.FrontSide
         });
         this.spawnZoneMesh = new THREE.Mesh(geometry, this.spawnZoneMaterial);
         this.spawnZoneMesh.rotation.x = -Math.PI / 2;
@@ -51,11 +76,8 @@ export class EnemyRenderer3D {
             
             this.model.traverse((child) => {
                 if (child.isMesh || child.isSkinnedMesh) {
-                    const matParams = { color: this.color };
-                    if (child.isSkinnedMesh) matParams.skinning = true;
-                    child.material = new THREE.MeshLambertMaterial(matParams);
+                    child.material = getSharedEnemyMaterial(this.color, child.isSkinnedMesh);
                     child.castShadow = true;
-                    child.material.needsUpdate = true;
                 }
             });
 
@@ -206,16 +228,15 @@ export class EnemyRenderer3D {
      * @param {any} targetY - The targetY.
      */
     lookAtTarget(targetX, targetY) {
-        const targetPos = new THREE.Vector3(targetX * this.spacing, 0, targetY * this.spacing);
+        _targetVec.set(targetX * this.spacing, 0, targetY * this.spacing);
         if (this.mesh.parent) {
-            this.mesh.parent.localToWorld(targetPos);
+            this.mesh.parent.localToWorld(_targetVec);
         }
-        
-        const currentQ = this.mesh.quaternion.clone();
-        this.mesh.lookAt(targetPos);
-        const targetQ = this.mesh.quaternion.clone();
-        this.mesh.quaternion.copy(currentQ);
-        this.mesh.quaternion.slerp(targetQ, 0.15);
+
+        _currentQuat.copy(this.mesh.quaternion);
+        this.mesh.lookAt(_targetVec);
+        _targetQuat.copy(this.mesh.quaternion);
+        this.mesh.quaternion.copy(_currentQuat).slerp(_targetQuat, 0.15);
     }
 
     /**
@@ -245,8 +266,10 @@ export class EnemyRenderer3D {
     removeSpawnZone() {
         if (this.spawnZoneMesh) {
             this.scene.remove(this.spawnZoneMesh);
-            this.spawnZoneMesh.geometry.dispose();
-            this.spawnZoneMaterial.dispose();
+            if (this.spawnZoneMaterial) {
+                this.spawnZoneMaterial.dispose();
+                this.spawnZoneMaterial = null;
+            }
             this.spawnZoneMesh = null;
         }
     }

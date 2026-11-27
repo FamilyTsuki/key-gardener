@@ -187,6 +187,7 @@ export class BlackHoleAnimation {
     startRendering() {
         const renderLoop = () => {
             this.animationFrameId = requestAnimationFrame(renderLoop);
+            if (document.hidden) return;
             
             const time = performance.now() * 0.001;
             if (this.starsMaterial && this.starsMaterial.userData.uniforms) {
@@ -207,10 +208,21 @@ export class BlackHoleAnimation {
     destroy() {
         if (this.animationFrameId) {
             cancelAnimationFrame(this.animationFrameId);
+            this.animationFrameId = null;
         }
         if (this.resizeHandler) {
             window.removeEventListener("resize", this.resizeHandler);
         }
+        this.scene.traverse((object) => {
+            if (object.isPoints || object.isMesh) {
+                if (object.geometry && object.isPoints) {
+                    object.geometry.dispose();
+                }
+                if (object.material && object.isPoints) {
+                    object.material.dispose();
+                }
+            }
+        });
         if (this.renderer && this.renderer.domElement) {
             const canvas = this.renderer.domElement;
             if (canvas.parentNode) {

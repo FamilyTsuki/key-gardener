@@ -7,6 +7,7 @@ import * as THREE from "three";
 export class FloatingTextManager {
     constructor() {
         this.activeTexts = [];
+        this._projVec = new THREE.Vector3();
         this.container = document.getElementById("floating-text-container");
 
         if (!this.container) {
@@ -29,14 +30,16 @@ export class FloatingTextManager {
         this.container.appendChild(textElement);
 
         const driftX = (Math.random() - 0.5) * 1.5;
-        const initialPosition = position3D.clone().add(new THREE.Vector3(0, 1.0, 0));
+        const initialPosition = position3D.clone();
+        initialPosition.y += 1.0;
 
         this.activeTexts.push({
             el: textElement,
             pos3D: initialPosition,
             driftX,
             life: 1.5,
-            maxLife: 1.5
+            maxLife: 1.5,
+            isHidden: false
         });
     }
 
@@ -84,22 +87,27 @@ export class FloatingTextManager {
      * @param {any} halfHeight - The halfHeight.
      */
     renderTextElement(textInstance, camera, halfWidth, halfHeight) {
-        const vector = textInstance.pos3D.clone();
-        vector.project(camera);
+        this._projVec.copy(textInstance.pos3D).project(camera);
 
-        if (vector.z > 1) {
-            textInstance.el.style.display = 'none';
+        if (this._projVec.z > 1) {
+            if (!textInstance.isHidden) {
+                textInstance.el.style.display = 'none';
+                textInstance.isHidden = true;
+            }
             return;
-        } 
-        
-        textInstance.el.style.display = 'block';
+        }
 
-        const screenX = (vector.x * halfWidth) + halfWidth;
-        const screenY = -(vector.y * halfHeight) + halfHeight;
+        if (textInstance.isHidden) {
+            textInstance.el.style.display = 'block';
+            textInstance.isHidden = false;
+        }
+
+        const screenX = (this._projVec.x * halfWidth) + halfWidth;
+        const screenY = -(this._projVec.y * halfHeight) + halfHeight;
         const opacity = Math.max(0, textInstance.life / textInstance.maxLife);
 
-        textInstance.el.style.transform = `translate(-50%, -50%) translate(${screenX}px, ${screenY}px)`;
-        textInstance.el.style.opacity = opacity;
+        textInstance.el.style.transform = `translate3d(${screenX.toFixed(1)}px, ${screenY.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        textInstance.el.style.opacity = opacity.toFixed(3);
     }
 
     /**

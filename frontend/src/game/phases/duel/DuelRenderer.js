@@ -143,12 +143,18 @@ export class DuelRenderer {
         if (!model) return;
         if (isLocal && window.startShake) window.startShake(1.5);
 
+        const origColorKey = "_origColorHex";
         model.mesh.traverse(child => {
             if (child.isMesh && child.material && child.material.color) {
-                const oldColor = child.material.color.clone();
+                if (child.userData[origColorKey] === undefined) {
+                    child.userData[origColorKey] = child.material.color.getHex();
+                }
                 child.material.color.setHex(0xff0000);
-                setTimeout(() => {
-                    if (child.material) child.material.color.copy(oldColor);
+                clearTimeout(child.userData._hitTimer);
+                child.userData._hitTimer = setTimeout(() => {
+                    if (child.material && child.userData[origColorKey] !== undefined) {
+                        child.material.color.setHex(child.userData[origColorKey]);
+                    }
                 }, 200);
             }
         });
@@ -180,6 +186,14 @@ export class DuelRenderer {
      * @param {any} scene - The scene.
      */
     cleanup(scene) {
+        if (this.localKeyboard) {
+            this.localKeyboard.dispose();
+            this.localKeyboard = null;
+        }
+        if (this.remoteKeyboard) {
+            this.remoteKeyboard.dispose();
+            this.remoteKeyboard = null;
+        }
         if (this.localKeyboardPivot) scene.remove(this.localKeyboardPivot);
         if (this.remoteKeyboardPivot) scene.remove(this.remoteKeyboardPivot);
         if (this.decor) this.decor.cleanup();

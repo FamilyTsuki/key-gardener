@@ -609,33 +609,40 @@ export default class BugBoss extends Actor {
         const stillDuration = impactTime - raiseDuration - slamDuration;
         
         if (elapsed < stillDuration) {
-            return { targetIK: initialTipWorldPos.clone(), stretch: 1.0, isFinished: false };
+            this._clawTargetIK = this._clawTargetIK || new THREE.Vector3();
+            this._clawTargetIK.copy(initialTipWorldPos);
+            return { targetIK: this._clawTargetIK, stretch: 1.0, isFinished: false };
         }
         if (elapsed < stillDuration + raiseDuration) {
             const progress = (elapsed - stillDuration) / raiseDuration;
             const easeOutProgress = 1 - Math.pow(1 - progress, 3);
-            const targetIK = new THREE.Vector3().lerpVectors(initialTipWorldPos, targetWorldPosAbove, easeOutProgress);
-            return { targetIK, stretch: 1.0, isFinished: false };
+            this._clawTargetIK = this._clawTargetIK || new THREE.Vector3();
+            this._clawTargetIK.lerpVectors(initialTipWorldPos, targetWorldPosAbove, easeOutProgress);
+            return { targetIK: this._clawTargetIK, stretch: 1.0, isFinished: false };
         }
         if (elapsed < impactTime) {
             const progress = (elapsed - stillDuration - raiseDuration) / slamDuration;
             const easeInProgress = progress * progress * progress;
-            const targetIK = new THREE.Vector3().lerpVectors(targetWorldPosAbove, targetWorldPos, easeInProgress);
+            this._clawTargetIK = this._clawTargetIK || new THREE.Vector3();
+            this._clawTargetIK.lerpVectors(targetWorldPosAbove, targetWorldPos, easeInProgress);
             const stretch = THREE.MathUtils.lerp(1.0, targetStretch, easeInProgress);
-            return { targetIK, stretch, isFinished: false };
+            return { targetIK: this._clawTargetIK, stretch, isFinished: false };
         }
         if (elapsed < warning + 0.25) {
             if (window.startShake && elapsed >= impactTime && elapsed < impactTime + 0.04) {
                 window.startShake(4.5);
             }
-            return { targetIK: targetWorldPos.clone(), stretch: targetStretch, isFinished: false };
+            this._clawTargetIK = this._clawTargetIK || new THREE.Vector3();
+            this._clawTargetIK.copy(targetWorldPos);
+            return { targetIK: this._clawTargetIK, stretch: targetStretch, isFinished: false };
         }
         if (elapsed < warning + 0.75) {
             const progress = (elapsed - (warning + 0.25)) / 0.5;
             const easeInOutProgress = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
-            const targetIK = new THREE.Vector3().lerpVectors(targetWorldPos, initialTipWorldPos, easeInOutProgress);
+            this._clawTargetIK = this._clawTargetIK || new THREE.Vector3();
+            this._clawTargetIK.lerpVectors(targetWorldPos, initialTipWorldPos, easeInOutProgress);
             const stretch = THREE.MathUtils.lerp(targetStretch, 1.0, easeInOutProgress);
-            return { targetIK, stretch, isFinished: false };
+            return { targetIK: this._clawTargetIK, stretch, isFinished: false };
         }
         return { targetIK: null, stretch: 1.0, isFinished: true };
     }
@@ -655,14 +662,34 @@ export default class BugBoss extends Actor {
         const currentAttackInterval = isEnraged ? this.attackInterval * 0.85 : this.attackInterval;
         const currentClawCooldown = isEnraged ? this.clawCooldown * 0.85 : this.clawCooldown;
 
-        if (isEnraged && this.bugModel) {
-            this.bugModel.traverse((child) => {
-                if (child.isMesh || child.isSkinnedMesh) {
-                    child.material.color.lerp(new THREE.Color(0xff3300), 0.05);
-                    child.material.emissive = new THREE.Color(0xaa1100);
-                    child.material.emissiveIntensity = 0.4;
+        if (isEnraged && this.bugModel && !this._enragedStyled) {
+            this._enragedTargetColor = this._enragedTargetColor || new THREE.Color(0xff3300);
+            this._enragedEmissiveColor = this._enragedEmissiveColor || new THREE.Color(0xaa1100);
+            if (!this._bugMeshes) {
+                this._bugMeshes = [];
+                this.bugModel.traverse((child) => {
+                    if ((child.isMesh || child.isSkinnedMesh) && child.material) {
+                        this._bugMeshes.push(child);
+                    }
+                });
+            }
+            let allConverged = true;
+            for (let i = 0; i < this._bugMeshes.length; i++) {
+                const mat = this._bugMeshes[i].material;
+                if (mat.color) {
+                    mat.color.lerp(this._enragedTargetColor, 0.05);
+                    if (Math.abs(mat.color.r - this._enragedTargetColor.r) > 0.01) {
+                        allConverged = false;
+                    }
                 }
-            });
+                if (mat.emissive) {
+                    mat.emissive.copy(this._enragedEmissiveColor);
+                    mat.emissiveIntensity = 0.4;
+                }
+            }
+            if (allConverged) {
+                this._enragedStyled = true;
+            }
         }
 
         if (this.stateTimer >= currentAttackInterval) {

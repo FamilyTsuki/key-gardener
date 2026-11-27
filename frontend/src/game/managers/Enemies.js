@@ -35,25 +35,9 @@ export default class Enemies {
         this.#fireBallModel = fireballModel;
         this.#riggedModels = riggedModels;
         this.keyboardLayout = keyboardLayout;
+        this._posKeyMap = new Map();
 
-        for (const key of keyboardLayout) {
-            const position = { x: key.x, y: key.y };
-
-            this.#aStarGrid.set(
-                key.key,
-                new NodeAStar(
-                    key.key,
-                    position,
-                    findNeighbours(key.key, key.rawPosition, keyboardLayout)
-                )
-            );
-        }
-
-        for (const key of this.#aStarGrid.values()) {
-            for (let i = 0; i < key.neighbours.length; i++) {
-                key.neighbours[i] = this.#aStarGrid.get(key.neighbours[i]);
-            }
-        }
+        this.rebuildGrid(keyboardLayout);
     }
 
     /**
@@ -62,7 +46,11 @@ export default class Enemies {
      */
     rebuildGrid(keyboardLayout) {
         this.#aStarGrid = new Map();
+        this._posKeyMap = new Map();
         for (const key of keyboardLayout) {
+            if (key.rawPosition) {
+                this._posKeyMap.set(`${Math.round(key.rawPosition.x * 10)}:${Math.round(key.rawPosition.y * 10)}`, key);
+            }
             const position = { x: key.x, y: key.y };
             this.#aStarGrid.set(
                 key.key,
@@ -114,18 +102,36 @@ export default class Enemies {
      * Removes dead enemies from the container and grants bonuses.
      * @returns {number} The bonus awarded.
      */
+    _disposeEnemyInstance(enemy) {
+        if (!enemy) return;
+        if (typeof enemy.destroy === "function") {
+            enemy.destroy();
+        }
+        if (enemy.ui && typeof enemy.ui.dispose === "function") {
+            enemy.ui.dispose();
+        }
+        if (enemy.renderer && typeof enemy.renderer.destroy === "function") {
+            enemy.renderer.destroy();
+        } else if (enemy.mesh && enemy.mesh.parent) {
+            enemy.mesh.parent.remove(enemy.mesh);
+        }
+    }
+
     clearDead() {
         let deadCount = 0;
-        for (const enemy of this.#container) {
+        const alive = [];
+        for (let i = 0; i < this.#container.length; i++) {
+            const enemy = this.#container[i];
             if (enemy.isDead) {
                 this.bonus = 100;
-                console.log("Enemy dead, bonus", this.bonus);
                 deadCount++;
+                this._disposeEnemyInstance(enemy);
+            } else {
+                alive.push(enemy);
             }
         }
 
-        this.#container = this.#container.filter((enemy) => !enemy.isDead);
-
+        this.#container = alive;
         return deadCount;
     }
 
@@ -141,22 +147,7 @@ export default class Enemies {
         for (let i = this.#container.length - 1; i >= 0; i--) {
             const enemy = this.#container[i];
             if (enemy.isDead) {
-                if (enemy.mesh) {
-                    if (enemy.mesh.parent) enemy.mesh.parent.remove(enemy.mesh);
-                    enemy.mesh.traverse((child) => {
-                        if (child.isMesh) {
-                            if (child.geometry) child.geometry.dispose();
-                            if (child.material) {
-                                if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
-                                else child.material.dispose();
-                            }
-                        }
-                        if (child.isSprite && child.material) {
-                            if (child.material.map) child.material.map.dispose();
-                            child.material.dispose();
-                        }
-                    });
-                }
+                this._disposeEnemyInstance(enemy);
                 this.#container.splice(i, 1);
                 continue;
             }
@@ -185,47 +176,36 @@ export default class Enemies {
      * @param {any} keyboard - The keyboard.
      */
     updatePath(playerKey, keyboard) {
+        const allOccupied = new Set();
+        for (const other of this.#container) {
+            if (!other || other.isDead || other.name === "Octopus" || other.name === "GiantBug") continue;
+            if (other.actualKey) allOccupied.add(other.actualKey);
+            if (other.targetedPosition) {
+                const keyAtTarget = this._posKeyMap.get(
+                    `${Math.round(other.targetedPosition.x * 10)}:${Math.round(other.targetedPosition.y * 10)}`
+                );
+                if (keyAtTarget) allOccupied.add(keyAtTarget.key);
+            }
+            if (other.path && other.path.length > 0) {
+                allOccupied.add(other.path[0].key);
+            }
+        }
+
         for (const enemy of this.#container) {
-            if (enemy.name !== "Octopus" && enemy.name !== "GiantBug" && enemy && enemy.type !== "sniper" && enemy.type !== "blocker_worm" && enemy.type !== "hazard_worm") {
-                const occupiedKeys = new Set();
-                for (const other of this.#container) {
-                    if (other !== enemy && other.name !== "Octopus" && other.name !== "GiantBug" && !other.isDead) {
-                        if (other.actualKey) {
-                            occupiedKeys.add(other.actualKey);
-                        }
-                        if (other.targetedPosition) {
-                            const keyAtTarget = keyboard.keyboardLayout.find(
-                                k => k.rawPosition.x === other.targetedPosition.x && k.rawPosition.y === other.targetedPosition.y
-                            );
-                            if (keyAtTarget) {
-                                occupiedKeys.add(keyAtTarget.key);
-                            }
-                        }
-                        if (other.path && other.path.length > 0) {
-                            occupiedKeys.add(other.path[0].key);
-                        }
-                    }
-                }
-
-                const tempGrid = new Map();
-                for (const [k, node] of this.#aStarGrid.entries()) {
-                    const nodeCopy = node.copy();
-                    if (occupiedKeys.has(k) && k !== playerKey) {
-                        nodeCopy.neighbours = [];
-                    } else {
-                        nodeCopy.neighbours = nodeCopy.neighbours.filter(n => !occupiedKeys.has(n.key) || n.key === playerKey);
-                    }
-                    tempGrid.set(k, nodeCopy);
-                }
-
+            if (enemy && enemy.name !== "Octopus" && enemy.name !== "GiantBug" && enemy.type !== "sniper" && enemy.type !== "blocker_worm" && enemy.type !== "hazard_worm") {
                 const pathKeys = findBestPath(
                     enemy.actualKey,
                     playerKey,
-                    tempGrid
+                    this.#aStarGrid,
+                    allOccupied
                 );
 
-                const path = pathKeys.map((keyStr) => keyboard.find(keyStr)).filter(Boolean);
-                
+                const path = [];
+                for (let i = 0; i < pathKeys.length; i++) {
+                    const keyObj = keyboard.find(pathKeys[i]);
+                    if (keyObj) path.push(keyObj);
+                }
+
                 if (path.length > 1 && path[0].key === enemy.actualKey) {
                     path.shift();
                 }

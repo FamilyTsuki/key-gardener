@@ -524,8 +524,12 @@ export class TrainingPhase extends GamePhase {
      */
     cleanup() {
         this.renderer.cleanup(this.gameEngine.scene);
-        if (this.keyboard && this.renderer.worldGroup) {
-            this.renderer.worldGroup.remove(this.keyboard.group);
+        if (this.keyboard) {
+            if (this.renderer.worldGroup) {
+                this.renderer.worldGroup.remove(this.keyboard.group);
+            }
+            this.keyboard.dispose();
+            this.keyboard = null;
         }
         if (this.player && this.player.mesh && this.renderer.worldGroup) {
             this.renderer.worldGroup.remove(this.player.mesh);

@@ -10,6 +10,9 @@ export class JumpWordAnimation {
 
         this.eventCameraPos = new THREE.Vector3();
         this.eventCameraLookAt = new THREE.Vector3();
+        this._tmpTargetP = new THREE.Vector3();
+        this._tmpTargetL = new THREE.Vector3();
+        this._tmpLookAt = new THREE.Vector3();
 
         this.transitionProgress = 0;
         this.transitioningToEvent = false;
@@ -104,13 +107,15 @@ export class JumpWordAnimation {
             targetL = this.eventCameraLookAt;
         } else {
             const playerPos = worldPhase.player.mesh.position;
-            targetP = new THREE.Vector3(playerPos.x + 5, playerPos.y + 21, playerPos.z + 14);
-            targetL = playerPos.clone();
+            this._tmpTargetP.set(playerPos.x + 5, playerPos.y + 21, playerPos.z + 14);
+            this._tmpTargetL.copy(playerPos);
+            targetP = this._tmpTargetP;
+            targetL = this._tmpTargetL;
         }
 
         worldPhase.camera.position.lerpVectors(startP, targetP, ease);
-        const currentLookAt = new THREE.Vector3().lerpVectors(startL, targetL, ease);
-        worldPhase.camera.lookAt(currentLookAt);
+        this._tmpLookAt.lerpVectors(startL, targetL, ease);
+        worldPhase.camera.lookAt(this._tmpLookAt);
     }
 
     /**

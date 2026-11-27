@@ -165,6 +165,9 @@ export class AudioManager {
 
         const categoryVolume = SettingsManager.getVolume(category);
         const finalVolume = Math.max(0, baseVolume * categoryVolume);
+        if (finalVolume <= 0) {
+            return null;
+        }
 
         const sourceNode = this.audioContext.createBufferSource();
         sourceNode.buffer = this.audioBuffers.get(path);
@@ -178,6 +181,13 @@ export class AudioManager {
         if (this.useCaveEcho && this.reverbNode) {
             gainNode.connect(this.reverbNode);
         }
+
+        sourceNode.onended = () => {
+            try {
+                sourceNode.disconnect();
+                gainNode.disconnect();
+            } catch (_) {}
+        };
 
         sourceNode.start(0);
 
