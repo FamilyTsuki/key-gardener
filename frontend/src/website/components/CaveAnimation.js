@@ -17,6 +17,7 @@ export class CaveAnimation {
         this.animationFrameId = null;
         this._pendingReveals = [];
         this._lastFrameTime = performance.now();
+        this._hasActiveMiniLoader = false;
         
         this.geometryBuilder = new CaveGeometryBuilder(this.scene, this.config);
         this.modelLoader = new CaveModelLoader(this.scene, this.config);
@@ -85,16 +86,28 @@ export class CaveAnimation {
             });
         };
 
+        if (window.incrementLoader) {
+            window.incrementLoader();
+            this._hasActiveMiniLoader = true;
+        }
+
         // 1) Strictly prioritize downloading black_hole.glb FIRST so it has uncontested network bandwidth
         const blackHolePromise = this.modelLoader.loadBlackHoleFirst(queueReveal);
 
         // 2) Start CPU/Worker polygon escalation immediately, and trigger soil textures right after black hole finishes
-        this.geometryBuilder.upgradeProgressively(this.qualityProfile, blackHolePromise);
+        const upgradePromise = this.geometryBuilder.upgradeProgressively(this.qualityProfile, blackHolePromise);
 
         // 3) Stream remaining models (bone, player_3, bug) right after black hole finishes downloading
-        blackHolePromise.then(() => {
+        const modelsPromise = blackHolePromise.then(() => {
             if (!this.modelLoader._destroyed) {
-                this.modelLoader.loadOtherModelsStreaming(queueReveal);
+                return this.modelLoader.loadOtherModelsStreaming(queueReveal);
+            }
+        });
+
+        Promise.allSettled([blackHolePromise, upgradePromise, modelsPromise]).then(() => {
+            if (this._hasActiveMiniLoader) {
+                this._hasActiveMiniLoader = false;
+                if (window.decrementLoader) window.decrementLoader();
             }
         });
     }
@@ -239,6 +252,11 @@ export class CaveAnimation {
 
         window.removeEventListener("resize", this.boundHandleResize);
         this._pendingReveals = [];
+
+        if (this._hasActiveMiniLoader) {
+            this._hasActiveMiniLoader = false;
+            if (window.decrementLoader) window.decrementLoader();
+        }
 
         if (this.geometryBuilder) {
             this.geometryBuilder.dispose();

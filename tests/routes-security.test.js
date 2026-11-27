@@ -124,5 +124,11 @@ describe("Route authorization and route consistency", () => {
         assert.match(serverSrc, /path:\s*"\/support"/);
         assert.match(serverSrc, /"\/support":\s*\{/);
         assert.doesNotMatch(serverSrc, /boykisser\.gif/);
+        assert.match(serverSrc, /toSeoSafeGameName/);
+        // Ensure raw GAME_NAME replacement runs before injecting SEO title/meta tags
+        assert.ok(
+            serverSrc.indexOf('.replaceAll("Key Gardener", gameName)') < serverSrc.indexOf('.replace(/<title>.*<\\/title>/'),
+            "Expected window.GAME_NAME replacement before <title> injection"
+        );
     });
 });

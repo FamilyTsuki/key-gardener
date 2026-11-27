@@ -351,6 +351,7 @@ export class CaveModelLoader {
                 sparkInstanced.setMatrixAt(index, sparkDummy.matrix);
             }
             sparkInstanced.instanceMatrix.needsUpdate = true;
+            sparkInstanced.frustumCulled = false;
             impactEffectGroup.add(sparkInstanced);
 
             this.scene.add(impactEffectGroup);

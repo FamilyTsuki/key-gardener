@@ -3,16 +3,28 @@
  * Shared between the synchronous initial low-poly pass and the background Web Worker.
  */
 
+function srgbChannelToLinear(c) {
+    return c <= 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4);
+}
+
+function hexToLinearRgb(hex) {
+    return [
+        srgbChannelToLinear(((hex >> 16) & 0xff) / 255),
+        srgbChannelToLinear(((hex >> 8) & 0xff) / 255),
+        srgbChannelToLinear((hex & 0xff) / 255),
+    ];
+}
+
 const BASE_COLORS = {
-    dirt: [0x6b / 255, 0x53 / 255, 0x41 / 255],
-    compactDirt: [0x3d / 255, 0x2f / 255, 0x25 / 255],
-    stone: [0x2a / 255, 0x2c / 255, 0x30 / 255],
-    deep: [0x11 / 255, 0x05 / 255, 0x02 / 255],
-    caveDarkness: [0x05 / 255, 0x05 / 255, 0x08 / 255],
-    pebbleTop: [0x8c / 255, 0x73 / 255, 0x62 / 255],
-    pebbleMidHigh: [0x5a / 255, 0x5c / 255, 0x60 / 255],
-    pebbleMidLow: [0x4a / 255, 0x4c / 255, 0x50 / 255],
-    pebbleBottom: [0x2a / 255, 0x2c / 255, 0x30 / 255],
+    dirt: hexToLinearRgb(0x6b5341),
+    compactDirt: hexToLinearRgb(0x3d2f25),
+    stone: hexToLinearRgb(0x2a2c30),
+    deep: hexToLinearRgb(0x110502),
+    caveDarkness: hexToLinearRgb(0x050508),
+    pebbleTop: hexToLinearRgb(0x8c7362),
+    pebbleMidHigh: hexToLinearRgb(0x5a5c60),
+    pebbleMidLow: hexToLinearRgb(0x4a4c50),
+    pebbleBottom: hexToLinearRgb(0x2a2c30),
 };
 
 function lerpColorToArray(out, offset, c1, c2, t) {

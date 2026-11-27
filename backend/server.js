@@ -212,6 +212,13 @@ const PAGE_META = {
     },
 };
 
+const toSeoSafeGameName = (gameName) =>
+    String(gameName || "Key Gardener")
+        .replace(/\u2766/g, "e")
+        .replace(/[\u2700-\u27BF]/g, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+
 const buildPageMeta = (routePath, gameName) => {
     const pageMeta = PAGE_META[routePath];
     const defaultDescFr = `Plongez dans un monde où votre clavier est votre seule arme. Tapez vite pour lancer des sorts et survivre aux monstres dans ce RPG de frappe immersif.`;
@@ -269,13 +276,13 @@ const buildSeoTags = ({ title, descFr, descEn, schemaType, canonicalUrl, baseUrl
 const injectHtmlPlaceholders = (html, { title, seoTags, canonicalUrl, gameName, googleClientId, supportEmail, nonce }) => {
     return html
         .replace(/<html lang="en">/, `<html lang="fr">`)
+        .replaceAll("Key Gardener", gameName)
         .replace(/<title>.*<\/title>/, `<title>${title}</title>`)
         .replace("<!-- SSR Tags Placeholder -->", seoTags)
         .replace("</head>", `  <link rel="canonical" href="${canonicalUrl}" >\n</head>`)
         .replace("GOOGLE_CLIENT_ID_PLACEHOLDER", googleClientId)
         .replace("SUPPORT_EMAIL_PLACEHOLDER", supportEmail)
-        .replaceAll("NONCE_PLACEHOLDER", nonce || "")
-        .replaceAll("Key Gardener", gameName);
+        .replaceAll("NONCE_PLACEHOLDER", nonce || "");
 };
 
 app.get("*", (req, res) => {
@@ -292,8 +299,9 @@ app.get("*", (req, res) => {
         const canonicalUrl = `${BASE_URL}${req.path === "/" ? "" : req.path}`;
         const ogImage = `${BASE_URL}/asset/img/home.webp`;
 
-        const { title, descFr, descEn, schemaType } = buildPageMeta(req.path, GAME_NAME);
-        const seoTags = buildSeoTags({ title, descFr, descEn, schemaType, canonicalUrl, baseUrl: BASE_URL, ogImage, gameName: GAME_NAME });
+        const seoGameName = toSeoSafeGameName(GAME_NAME);
+        const { title, descFr, descEn, schemaType } = buildPageMeta(req.path, seoGameName);
+        const seoTags = buildSeoTags({ title, descFr, descEn, schemaType, canonicalUrl, baseUrl: BASE_URL, ogImage, gameName: seoGameName });
 
         const finalHtml = injectHtmlPlaceholders(htmlData, {
             title,

@@ -256,8 +256,8 @@ export class CaveGeometryBuilder {
             oldGeometry.dispose();
             oldMaterial.dispose();
 
-            this._finalizeStalactites(soilTexture, soilNormalTexture);
-            this._finalizePebbles(pebblesData, soilTexture, soilNormalTexture);
+            this._finalizeStalactites();
+            this._finalizePebbles(pebblesData);
         } catch (e) {
             if (!this._destroyed) {
                 console.warn("Cave HD upgrade failed:", e);
@@ -270,7 +270,7 @@ export class CaveGeometryBuilder {
     _setupWireframePebbles(pebblesData) {
         const lowPolyGeo = new THREE.TetrahedronGeometry(1.5, 0);
         const wireMat = new THREE.MeshBasicMaterial({
-            color: 0xffffff,
+            color: 0x8fa3bf,
             wireframe: true,
         });
 
@@ -284,12 +284,12 @@ export class CaveGeometryBuilder {
             const instancedMesh = new THREE.InstancedMesh(lowPolyGeo, wireMat, group.count);
             instancedMesh.instanceMatrix.array.set(group.matrices);
             instancedMesh.instanceMatrix.needsUpdate = true;
-            if (instancedMesh.instanceColor) {
-                instancedMesh.instanceColor.array.set(group.colors);
-                instancedMesh.instanceColor.needsUpdate = true;
-            }
+            // Defer instanceColor binding until solid material swap so wireframe edges remain visible,
+            // and construct InstancedBufferAttribute explicitly because InstancedMesh starts with instanceColor = null.
+            instancedMesh.userData.finalColors = group.colors;
             instancedMesh.count = Math.max(1, Math.floor(group.count * 0.15));
             instancedMesh.userData.maxCount = group.count;
+            instancedMesh.frustumCulled = false;
             instancedMesh.position.y = this.caveMesh.position.y;
             instancedMesh.matrixAutoUpdate = false;
             instancedMesh.updateMatrix();
@@ -318,23 +318,15 @@ export class CaveGeometryBuilder {
         this._targetPebbleFraction = Math.min(0.85, progressFraction);
     }
 
-    _finalizePebbles(pebblesData, soilTexture, soilNormalTexture) {
+    _finalizePebbles(pebblesData) {
         if (this._pebbleMeshes.length === 0) {
             this._setupWireframePebbles(pebblesData);
         }
 
         const finalGeo = new THREE.IcosahedronGeometry(1.5, 0);
-        const rockTexturedMat = new THREE.MeshStandardMaterial({
-            map: soilTexture,
-            normalMap: soilNormalTexture,
-            normalScale: new THREE.Vector2(0.8, 0.8),
+        const rockMaterial = new THREE.MeshStandardMaterial({
             roughness: 0.9,
-            metalness: 0.15,
-            flatShading: true,
-        });
-        const mineralMat = new THREE.MeshStandardMaterial({
-            roughness: 0.45,
-            metalness: 0.45,
+            metalness: 0.2,
             flatShading: true,
         });
 
@@ -347,9 +339,13 @@ export class CaveGeometryBuilder {
             if (mesh.material) oldMats.add(mesh.material);
 
             mesh.geometry = finalGeo;
-            // Last InstancedMesh (index 2 if all 3 exist) holds bright minerals; rocks/pebbles receive soil texture
-            const isMineralsBucket = i === this._pebbleMeshes.length - 1 && pebblesData.minerals.count > 0;
-            mesh.material = isMineralsBucket ? mineralMat : rockTexturedMat;
+            mesh.material = rockMaterial;
+
+            if (mesh.userData.finalColors) {
+                mesh.instanceColor = new THREE.InstancedBufferAttribute(mesh.userData.finalColors, 3);
+                mesh.instanceColor.needsUpdate = true;
+                delete mesh.userData.finalColors;
+            }
         }
 
         for (const g of oldGeos) {
@@ -508,6 +504,7 @@ export class CaveGeometryBuilder {
 
         instancedMesh.instanceMatrix.needsUpdate = true;
         if (instancedMesh.instanceColor) instancedMesh.instanceColor.needsUpdate = true;
+        instancedMesh.frustumCulled = false;
         instancedMesh.matrixAutoUpdate = false;
         instancedMesh.updateMatrix();
         this.scene.add(instancedMesh);
@@ -523,15 +520,12 @@ export class CaveGeometryBuilder {
         if (prevGeo) prevGeo.dispose();
     }
 
-    _finalizeStalactites(soilTexture, soilNormalTexture) {
+    _finalizeStalactites() {
         if (!this.stalactiteMesh) return;
 
         const finalGeo = new THREE.CylinderGeometry(8, 2.0, 60, 10);
         finalGeo.translate(0, -15, 0);
         const finalMat = new THREE.MeshStandardMaterial({
-            map: soilTexture,
-            normalMap: soilNormalTexture,
-            normalScale: new THREE.Vector2(0.8, 0.8),
             roughness: 0.9,
             metalness: 0.2,
             flatShading: true,
@@ -542,7 +536,7 @@ export class CaveGeometryBuilder {
         this.stalactiteMesh.geometry = finalGeo;
         this.stalactiteMesh.material = finalMat;
 
-        const darkCol = new THREE.Color(0x4a4d55);
+        const darkCol = new THREE.Color(0x2a2c30);
         for (let i = 0; i < this.stalactiteMesh.count; i++) {
             this.stalactiteMesh.setColorAt(i, darkCol);
         }

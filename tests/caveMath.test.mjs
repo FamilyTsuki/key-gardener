@@ -28,7 +28,17 @@ describe("caveMath progressive geometry & pebbles", () => {
         obj.updateMatrix();
 
         const actual = new Float32Array(16);
-        writeTransformMatrix(actual, 0, 12.5, -45.2, 33.7, 0.42, 1.37, 2.11, 6.5);
+        writeTransformMatrix(
+            actual,
+            0,
+            12.5,
+            -45.2,
+            33.7,
+            0.42,
+            1.37,
+            2.11,
+            6.5
+        );
 
         for (let i = 0; i < 16; i++) {
             assert.ok(
@@ -64,5 +74,13 @@ describe("caveMath progressive geometry & pebbles", () => {
         assert.equal(res.pebbles.colors.length, res.pebbles.count * 3);
         assert.equal(res.rocks.matrices.length, res.rocks.count * 16);
         assert.equal(res.minerals.matrices.length, res.minerals.count * 16);
+
+        // Ensure non-mineral rock colors are converted to linear RGB (dark stone <= 0.15, not washed-out white)
+        for (let i = 0; i < res.rocks.colors.length; i++) {
+            assert.ok(
+                res.rocks.colors[i] >= 0 && res.rocks.colors[i] <= 0.3,
+                `Unexpected rock linear channel: ${res.rocks.colors[i]}`
+            );
+        }
     });
 });
