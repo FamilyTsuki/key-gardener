@@ -30,9 +30,6 @@ export default class HomeView extends AbstractView {
             alt: altText,
             className: "first-home-img",
         });
-        if (window.incrementLoader) window.incrementLoader();
-        img.onload = () => { if (window.decrementLoader) window.decrementLoader(); };
-        img.onerror = () => { if (window.decrementLoader) window.decrementLoader(); };
         return el(
             "div",
             {

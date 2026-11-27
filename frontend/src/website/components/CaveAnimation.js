@@ -2,17 +2,21 @@ import * as THREE from "/node_modules/three/build/three.module.js";
 import { CaveGeometryBuilder } from "./cave/CaveGeometryBuilder.js";
 import { CaveModelLoader } from "./cave/CaveModelLoader.js";
 import { CaveScrollController } from "./cave/CaveScrollController.js";
+import { PerformanceDetector } from "../../core/utils/PerformanceDetector.js";
 import { GLTFExporter } from '/node_modules/three/examples/jsm/exporters/GLTFExporter.js';
 
 export class CaveAnimation {
     constructor(containerElement) {
         this.containerElement = containerElement;
+        this.qualityProfile = PerformanceDetector.getCaveQualityProfile();
         this.config = this.initializeConfiguration();
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 5000);
         this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: "high-performance" });
         
         this.animationFrameId = null;
+        this._pendingReveals = [];
+        this._lastFrameTime = performance.now();
         
         this.geometryBuilder = new CaveGeometryBuilder(this.scene, this.config);
         this.modelLoader = new CaveModelLoader(this.scene, this.config);
@@ -46,20 +50,21 @@ export class CaveAnimation {
                     new THREE.Color(0xff2222)
                 ]
             },
-            pebbleCount: 3000
+            pebbleCount: this.qualityProfile.pebbleCount
         };
     }
 
     /**
-     * Initializes the cave animation.
+     * Initializes the cave animation immediately in low-poly wireframe,
+     * then silently streams the black hole, higher-poly LODs, textures, and pebbles in the background.
      */
     async init() {
-        if (window.incrementLoader) window.incrementLoader();
         this.setupEnvironment();
         this.setupLights();
-        
-        await this.geometryBuilder.buildCaveEnvironment();
-        await this.modelLoader.loadModels();
+
+        // Instant synchronous first frame: ultra-low-poly wireframe cave, stalactites, stars & wireframe black hole
+        this.geometryBuilder.initInstantLowPoly(this.qualityProfile);
+        this.modelLoader.initInstantWireframeBlackHole();
 
         this.setupRenderer();
         this.scrollController.setupScrollTrigger();
@@ -68,11 +73,30 @@ export class CaveAnimation {
 
         const canvas = this.renderer.domElement;
         if (canvas) {
-            requestAnimationFrame(() => {
-                canvas.style.opacity = "1";
-            });
+            canvas.style.opacity = "1";
         }
-        if (window.decrementLoader) window.decrementLoader();
+
+        const queueReveal = (object, targetScale) => {
+            this._pendingReveals.push({
+                object,
+                startScale: object.scale.x,
+                targetScale,
+                progress: 0,
+            });
+        };
+
+        // 1) Strictly prioritize downloading black_hole.glb FIRST so it has uncontested network bandwidth
+        const blackHolePromise = this.modelLoader.loadBlackHoleFirst(queueReveal);
+
+        // 2) Start CPU/Worker polygon escalation immediately, and trigger soil textures right after black hole finishes
+        this.geometryBuilder.upgradeProgressively(this.qualityProfile, blackHolePromise);
+
+        // 3) Stream remaining models (bone, player_3, bug) right after black hole finishes downloading
+        blackHolePromise.then(() => {
+            if (!this.modelLoader._destroyed) {
+                this.modelLoader.loadOtherModelsStreaming(queueReveal);
+            }
+        });
     }
 
     /**
@@ -104,7 +128,7 @@ export class CaveAnimation {
      * Initializes the renderer.
      */
     setupRenderer() {
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.qualityProfile.maxDpr));
         this.renderer.setSize(window.innerWidth, window.innerHeight);
 
         const canvas = this.renderer.domElement;
@@ -141,16 +165,36 @@ export class CaveAnimation {
      * Starts the rendering.
      */
     startRendering() {
+        this._lastFrameTime = performance.now();
         const renderLoop = () => {
             this.animationFrameId = requestAnimationFrame(renderLoop);
             if (document.hidden) return;
             
-            const time = performance.now() * 0.001;
+            const now = performance.now();
+            const deltaTime = Math.min(0.1, (now - this._lastFrameTime) / 1000);
+            this._lastFrameTime = now;
+            const time = now * 0.001;
+
             if (this.geometryBuilder.starsMaterial && this.geometryBuilder.starsMaterial.userData.uniforms) {
                 this.geometryBuilder.starsMaterial.userData.uniforms.uTime.value = time;
             }
+            this.geometryBuilder.updateWaveReveal(deltaTime);
+
+            for (let i = this._pendingReveals.length - 1; i >= 0; i--) {
+                const reveal = this._pendingReveals[i];
+                reveal.progress = Math.min(1, reveal.progress + deltaTime * 2.2);
+                const eased = 1 - Math.pow(1 - reveal.progress, 3);
+                const scale = reveal.startScale + (reveal.targetScale - reveal.startScale) * eased;
+                reveal.object.scale.setScalar(scale);
+                if (reveal.progress >= 1) {
+                    this._pendingReveals.splice(i, 1);
+                }
+            }
+
             if (this.modelLoader.blackHoleObject) {
                 this.modelLoader.blackHoleObject.rotateY(-0.0003);
+            } else if (this.modelLoader.wireframeBlackHole) {
+                this.modelLoader.wireframeBlackHole.rotateY(-0.0008);
             }
 
             this.renderer.render(this.scene, this.camera);
@@ -194,6 +238,14 @@ export class CaveAnimation {
         clearTimeout(this._resizeDebounce);
 
         window.removeEventListener("resize", this.boundHandleResize);
+        this._pendingReveals = [];
+
+        if (this.geometryBuilder) {
+            this.geometryBuilder.dispose();
+        }
+        if (this.modelLoader) {
+            this.modelLoader.dispose();
+        }
 
         if (this.scrollController) {
             this.scrollController.cleanup();
