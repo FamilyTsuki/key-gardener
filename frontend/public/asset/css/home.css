@@ -629,6 +629,90 @@ h2.home-title {
             transform 0.2s ease,
             background-color 0.2s ease;
     }
+
+    /* Hero sits at the top so the 3D diorama in the hole stays visible below it */
+    .home-contaner-1 {
+        margin-top: 2dvh;
+        padding-top: 2vh;
+    }
+
+    .home-contaner-1 .home-presantation-container {
+        padding: 1.25rem 1.25rem 1.5rem;
+    }
+
+    .home-presantation-container,
+    .home-info-container,
+    .home-motivation-container {
+        border-radius: 18px;
+        padding: 1.4rem 1.2rem;
+    }
+
+    .home-motivation-container {
+        width: 100%;
+    }
+
+    .home-title {
+        font-size: clamp(34px, 11vw, 52px);
+    }
+
+    h2.home-title {
+        font-size: clamp(28px, 8.5vw, 40px);
+    }
+
+    .home-description,
+    .home-info {
+        font-size: clamp(15px, 4.2vw, 18px);
+        line-height: 1.55;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 1100px) {
+    .home-presantation-container,
+    .home-info-container {
+        width: 46vw;
+    }
+
+    .hologram-wrapper {
+        width: 42vw;
+        height: 42vw;
+    }
+
+    .home-motivation-container {
+        width: 78vw;
+    }
+}
+
+/* ============================================================
+   SCROLL REVEAL (pure CSS, progressive enhancement)
+   ============================================================ */
+@supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+        .home-presantation-container,
+        .home-info-container,
+        .hologram-wrapper,
+        .home-footer .footer-grid {
+            animation: home-reveal linear both;
+            animation-timeline: view();
+            animation-range: entry 0% entry 70%;
+        }
+
+        .home-section-row > :nth-child(2) {
+            animation-range: entry 10% entry 85%;
+        }
+    }
+}
+
+@keyframes home-reveal {
+    from {
+        opacity: 0;
+        transform: translateY(48px) scale(0.96);
+        filter: blur(4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+        filter: none;
+    }
 }
 /* ============================================================
    BASE LAYOUT & HTML

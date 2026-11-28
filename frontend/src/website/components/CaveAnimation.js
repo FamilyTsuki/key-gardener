@@ -120,6 +120,45 @@ export class CaveAnimation {
         this.scene.fog = new THREE.FogExp2(this.config.fogColor, this.config.fogDensity);
         this.scene.add(this.camera);
         this.camera.position.set(0, 100, 0);
+        this.camera.rotation.order = "YXZ";
+        this.updateViewportFraming();
+    }
+
+    /**
+     * Adapts the camera to the viewport shape. On portrait screens the horizontal field of view
+     * gets too narrow to see the diorama in the hole (about 18 degrees to the right), so the FOV is
+     * widened a little and the camera turns toward the hole. The turn fades out while descending
+     * so the black hole stays centred at the bottom.
+     */
+    updateViewportFraming() {
+        const aspect = window.innerWidth / window.innerHeight;
+        this.camera.aspect = aspect;
+
+        const baseFov = 60;
+        const minHorizontalFov = 42;
+        const fovForWidth = THREE.MathUtils.radToDeg(
+            2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(minHorizontalFov / 2)) / aspect)
+        );
+        this.camera.fov = Math.min(78, Math.max(baseFov, fovForWidth));
+
+        // 0 on landscape, 1 on a typical phone in portrait
+        this._portraitFactor = THREE.MathUtils.clamp((1.1 - aspect) / 0.6, 0, 1);
+        this.camera.updateProjectionMatrix();
+        this._applyCameraFraming();
+    }
+
+    _applyCameraFraming() {
+        const factor = this._portraitFactor || 0;
+        if (factor === 0) {
+            this.camera.rotation.set(0, 0, 0);
+            return;
+        }
+        // Full framing near the hole (y >= 0), none by the time the black hole fills the view
+        const descent = THREE.MathUtils.smoothstep(this.camera.position.y, -700, 0);
+        const weight = factor * descent;
+        // Pitch only matters on tall phones (keeps the diorama below the hero card); kept small on
+        // tablets where tilting up reveals the cave's top rim
+        this.camera.rotation.set(0.1 * weight * weight, -0.3 * weight, 0);
     }
 
     /**
@@ -177,8 +216,7 @@ export class CaveAnimation {
      * Handles the resize event/action.
      */
     handleResize() {
-        this.camera.aspect = window.innerWidth / window.innerHeight;
-        this.camera.updateProjectionMatrix();
+        this.updateViewportFraming();
         this.renderer.setSize(window.innerWidth, window.innerHeight);
         clearTimeout(this._resizeDebounce);
         this._resizeDebounce = setTimeout(() => {
@@ -199,6 +237,7 @@ export class CaveAnimation {
             const deltaTime = Math.min(0.1, (now - this._lastFrameTime) / 1000);
             this._lastFrameTime = now;
             const time = now * 0.001;
+            this._applyCameraFraming();
 
             if (this.geometryBuilder.starsMaterial && this.geometryBuilder.starsMaterial.userData.uniforms) {
                 this.geometryBuilder.starsMaterial.userData.uniforms.uTime.value = time;
