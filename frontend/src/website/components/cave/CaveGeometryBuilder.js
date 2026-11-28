@@ -152,7 +152,7 @@ export class CaveGeometryBuilder {
             includeNormals: true,
         });
 
-        // Start downloading soil textures strictly AFTER black_hole.glb finishes so black hole gets full bandwidth
+        // Start downloading soil textures once the black hole is ready (procedural, so this is immediate)
         const texturesPromise = blackHoleReadyPromise.then(() => {
             if (this._destroyed) return [null, null];
             const textureLoader = new THREE.TextureLoader();
@@ -323,10 +323,10 @@ export class CaveGeometryBuilder {
             this._setupWireframePebbles(pebblesData);
         }
 
-        const finalGeo = new THREE.IcosahedronGeometry(1.5, 0);
+        const finalGeo = this._createRockGeometry();
         const rockMaterial = new THREE.MeshStandardMaterial({
-            roughness: 0.9,
-            metalness: 0.2,
+            roughness: 0.95,
+            metalness: 0.0,
             flatShading: true,
         });
 
@@ -354,6 +354,27 @@ export class CaveGeometryBuilder {
         for (const m of oldMats) m.dispose();
 
         this._targetPebbleFraction = 1.0;
+    }
+
+    /**
+     * Builds one irregular faceted rock shared by every instance (deterministic, ~240 vertices).
+     * Displacement is keyed on vertex position so duplicated vertices stay welded (no cracks).
+     */
+    _createRockGeometry() {
+        const geometry = new THREE.IcosahedronGeometry(1.5, 1);
+        const position = geometry.attributes.position;
+        const vertex = new THREE.Vector3();
+        for (let i = 0; i < position.count; i++) {
+            vertex.fromBufferAttribute(position, i);
+            const n = Math.sin(vertex.x * 3.1 + vertex.y * 1.7) * Math.cos(vertex.z * 2.3 - vertex.x * 1.3)
+                + 0.5 * Math.sin(vertex.y * 5.3 + vertex.z * 4.1);
+            const squash = 1 - 0.28 * Math.abs(vertex.y) / 1.5;
+            vertex.multiplyScalar(1 + n * 0.16);
+            vertex.y *= squash;
+            position.setXYZ(i, vertex.x, vertex.y, vertex.z);
+        }
+        geometry.computeVertexNormals();
+        return geometry;
     }
 
     /**
@@ -526,8 +547,8 @@ export class CaveGeometryBuilder {
         const finalGeo = new THREE.CylinderGeometry(8, 2.0, 60, 10);
         finalGeo.translate(0, -15, 0);
         const finalMat = new THREE.MeshStandardMaterial({
-            roughness: 0.9,
-            metalness: 0.2,
+            roughness: 0.95,
+            metalness: 0.0,
             flatShading: true,
         });
 

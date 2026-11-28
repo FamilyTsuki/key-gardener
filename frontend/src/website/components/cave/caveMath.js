@@ -142,19 +142,19 @@ export function buildCaveGeometryData(radialSegments, heightSegments, config, in
             }
 
             let caveOffsetX = 0;
+            let caveOffsetY = 0;
             let caveOffsetZ = 0;
             if (dist < holeRadius) {
                 const maxDepth = 500;
                 const progress = dist / holeRadius;
-                let cavityDepth;
-                if (progress < 0.7) {
-                    cavityDepth = maxDepth;
-                } else {
-                    const edgeProgress = (progress - 0.7) / 0.3;
-                    cavityDepth = (maxDepth * (Math.cos(edgeProgress * Math.PI) + 1)) / 2;
-                }
-                caveOffsetX = dirX * cavityDepth;
-                caveOffsetZ = dirZ * cavityDepth;
+                // Funnel profile: depth grows gradually from the rim (zero slope at the lip, so no
+                // right-angle fold) and the walls converge toward the hole axis as they go deeper.
+                const e = Math.min(1.0, (1.0 - progress) / 0.5);
+                const cavityDepth = maxDepth * e * e;
+                const narrow = 0.25 * e * e;
+                caveOffsetX = dirX * cavityDepth + (holeX - vx) * narrow;
+                caveOffsetY = (holeY - vy) * narrow;
+                caveOffsetZ = dirZ * cavityDepth + (holeZ - vz) * narrow;
 
                 const darkBlend = (cavityDepth / maxDepth) * 0.9;
                 colors[pOff] += (BASE_COLORS.caveDarkness[0] - colors[pOff]) * darkBlend;
@@ -163,7 +163,7 @@ export function buildCaveGeometryData(radialSegments, heightSegments, config, in
             }
 
             positions[pOff] = vx + nx * noiseX + caveOffsetX;
-            positions[pOff + 1] = vy + noiseY;
+            positions[pOff + 1] = vy + noiseY + caveOffsetY;
             positions[pOff + 2] = vz + nz * noiseZ + caveOffsetZ;
 
             const uvOff = vIdx * 2;
@@ -418,7 +418,9 @@ export function buildPebblesData(count, config) {
         const targetCols = type === "mineral" ? mineralCols : type === "rock" ? rockCols : pebbleCols;
 
         for (let k = 0; k < 16; k++) targetMats.push(tmpMat[k]);
-        targetCols.push(rCol, gCol, bCol);
+        // Per-instance shade jitter so neighbouring rocks don't read as one flat tint
+        const shade = isMineral ? 1.0 : 0.55 + Math.random() * 0.4;
+        targetCols.push(rCol * shade, gCol * shade, bCol * shade);
     }
 
     return {

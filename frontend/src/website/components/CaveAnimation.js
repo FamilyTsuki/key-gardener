@@ -35,10 +35,10 @@ export class CaveAnimation {
             fogDensity: 0.0025,
             fogColor: 0x0a0a14,
             ambientLightColor: 0x505055,
-            ambientLightIntensity: 12.0,
+            ambientLightIntensity: 3.0,
             caveHeight: 1000,
             caveRadius: 75,
-            holeRadius: 30.0,
+            holeRadius: 40.0,
             holePosition: new THREE.Vector3(21.7, 450, -67.9),
             colors: {
                 dirt: new THREE.Color(0x6b5341),
@@ -51,7 +51,8 @@ export class CaveAnimation {
                     new THREE.Color(0xff2222)
                 ]
             },
-            pebbleCount: this.qualityProfile.pebbleCount
+            pebbleCount: this.qualityProfile.pebbleCount,
+            blackHoleOctaves: this.qualityProfile.tier === "high" ? 4 : 3
         };
     }
 
@@ -63,9 +64,9 @@ export class CaveAnimation {
         this.setupEnvironment();
         this.setupLights();
 
-        // Instant synchronous first frame: ultra-low-poly wireframe cave, stalactites, stars & wireframe black hole
+        // Instant synchronous first frame: ultra-low-poly wireframe cave, stalactites, stars & procedural black hole
         this.geometryBuilder.initInstantLowPoly(this.qualityProfile);
-        this.modelLoader.initInstantWireframeBlackHole();
+        this.modelLoader.initBlackHole();
 
         this.setupRenderer();
         this.scrollController.setupScrollTrigger();
@@ -91,7 +92,7 @@ export class CaveAnimation {
             this._hasActiveMiniLoader = true;
         }
 
-        // 1) Strictly prioritize downloading black_hole.glb FIRST so it has uncontested network bandwidth
+        // 1) Black hole is procedural (no download): this resolves immediately so textures start right away
         const blackHolePromise = this.modelLoader.loadBlackHoleFirst(queueReveal);
 
         // 2) Start CPU/Worker polygon escalation immediately, and trigger soil textures right after black hole finishes
@@ -125,16 +126,25 @@ export class CaveAnimation {
      * Initializes the lights.
      */
     setupLights() {
+        // Low ambient + hemisphere fill: the camera lamp now carves relief instead of flat, even lighting
         const ambientLight = new THREE.AmbientLight(this.config.ambientLightColor, this.config.ambientLightIntensity);
         this.scene.add(ambientLight);
 
-        const flashLight = new THREE.PointLight(0xffeedd, 15000, 1000);
+        const hemiLight = new THREE.HemisphereLight(0x8fa8d0, 0x5a2a10, 2.5);
+        this.scene.add(hemiLight);
+
+        const flashLight = new THREE.PointLight(0xffe2c4, 17000, 1000);
         flashLight.position.set(0, 0, 0);
         this.camera.add(flashLight);
 
         const midLight = new THREE.PointLight(0x5577aa, 9000, 600);
         midLight.position.set(0, -400, 0);
         this.scene.add(midLight);
+
+        // Warm glow rising from the accretion disk at the bottom of the shaft
+        const abyssLight = new THREE.PointLight(0xff7a30, 60000, 1400, 1.6);
+        abyssLight.position.set(0, -820, -500);
+        this.scene.add(abyssLight);
     }
 
     /**
@@ -143,6 +153,8 @@ export class CaveAnimation {
     setupRenderer() {
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.qualityProfile.maxDpr));
         this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.05;
 
         const canvas = this.renderer.domElement;
         canvas.classList.add("tunnel-canvas");
@@ -204,11 +216,7 @@ export class CaveAnimation {
                 }
             }
 
-            if (this.modelLoader.blackHoleObject) {
-                this.modelLoader.blackHoleObject.rotateY(-0.0003);
-            } else if (this.modelLoader.wireframeBlackHole) {
-                this.modelLoader.wireframeBlackHole.rotateY(-0.0008);
-            }
+            this.modelLoader.update(time);
 
             this.renderer.render(this.scene, this.camera);
         };

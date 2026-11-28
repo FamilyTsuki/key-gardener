@@ -1,99 +1,50 @@
 import * as THREE from "/node_modules/three/build/three.module.js";
 import ModelLoader from "../../../core/utils/ModelLoader.js";
+import { ProceduralBlackHole } from "../ProceduralBlackHole.js";
 
 export class CaveModelLoader {
     constructor(scene, config) {
         this.scene = scene;
         this.config = config;
         this.blackHoleObject = null;
-        this.wireframeBlackHole = null;
+        this.blackHole = null;
         this._destroyed = false;
     }
 
     /**
-     * Creates an instant low-poly wireframe black hole placeholder at the bottom
-     * so something is immediately visible while black_hole.glb downloads in priority.
+     * Creates the procedural (shader-only) black hole at the bottom of the cave.
+     * It is generated instantly on the GPU, so nothing has to be downloaded.
      */
-    initInstantWireframeBlackHole() {
-        const group = new THREE.Group();
+    initBlackHole() {
+        if (this.blackHole) return this.blackHole.group;
+        this.blackHole = new ProceduralBlackHole({
+            radius: 1000,
+            octaves: this.config.blackHoleOctaves ?? 4,
+        });
+        const group = this.blackHole.group;
         group.position.set(0, -1000, -1000);
         group.rotation.x = Math.PI / 6;
         group.rotation.z = -Math.PI / 8;
         group.rotation.y = Math.PI / 6;
-
-        const coreGeo = new THREE.IcosahedronGeometry(180, 1);
-        const coreMat = new THREE.MeshBasicMaterial({
-            color: 0x6b4cff,
-            wireframe: true,
-            fog: false,
-        });
-        const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-
-        const diskGeo = new THREE.TorusGeometry(420, 45, 6, 18);
-        const diskMat = new THREE.MeshBasicMaterial({
-            color: 0x9b7dff,
-            wireframe: true,
-            fog: false,
-        });
-        const diskMesh = new THREE.Mesh(diskGeo, diskMat);
-        diskMesh.rotation.x = Math.PI / 2;
-
-        group.add(coreMesh);
-        group.add(diskMesh);
         this.scene.add(group);
-        this.wireframeBlackHole = group;
+        this.blackHoleObject = group;
         return group;
     }
 
-    _disposeWireframeBlackHole() {
-        if (!this.wireframeBlackHole) return;
-        this.scene.remove(this.wireframeBlackHole);
-        this.wireframeBlackHole.traverse((child) => {
-            if (child.isMesh) {
-                if (child.geometry) child.geometry.dispose();
-                if (child.material) child.material.dispose();
-            }
-        });
-        this.wireframeBlackHole = null;
+    /**
+     * Kept for the loading pipeline: the black hole is procedural, so this resolves immediately.
+     */
+    loadBlackHoleFirst() {
+        if (!this._destroyed && this.scene) this.initBlackHole();
+        return Promise.resolve();
     }
 
     /**
-     * Loads the bottom black hole immediately in priority, independent of terrain/other models.
-     * @param {Function} [onReveal] - Optional callback receiving (object3D, targetScale) for smooth entry animation.
+     * Advances the black hole animation.
+     * @param {number} time - Elapsed time in seconds.
      */
-    loadBlackHoleFirst(onReveal) {
-        return ModelLoader.loadAsync('/asset/game_assets/models/black_hole.glb').then((gltf) => {
-            if (this._destroyed || !this.scene) return;
-            this.blackHoleObject = gltf.scene;
-
-            this.blackHoleObject.position.set(0, -1000, -1000);
-            if (this.wireframeBlackHole) {
-                this.blackHoleObject.rotation.copy(this.wireframeBlackHole.rotation);
-            } else {
-                this.blackHoleObject.rotation.x = Math.PI / 6;
-                this.blackHoleObject.rotation.z = -Math.PI / 8;
-                this.blackHoleObject.rotation.y = Math.PI / 6;
-            }
-
-            this.blackHoleObject.traverse((sceneNode) => {
-                if (sceneNode.isMesh && sceneNode.material) {
-                    sceneNode.material.fog = false;
-                }
-            });
-
-            this._disposeWireframeBlackHole();
-
-            if (onReveal) {
-                this.blackHoleObject.scale.setScalar(700);
-                this.scene.add(this.blackHoleObject);
-                onReveal(this.blackHoleObject, 1000);
-            } else {
-                this.blackHoleObject.scale.set(1000, 1000, 1000);
-                this.scene.add(this.blackHoleObject);
-            }
-        }).catch((e) => {
-            if (!this._destroyed) console.warn("Black hole model load failed:", e);
-        });
+    update(time) {
+        if (this.blackHole) this.blackHole.update(time);
     }
 
     /**
@@ -374,7 +325,10 @@ export class CaveModelLoader {
 
     dispose() {
         this._destroyed = true;
-        this._disposeWireframeBlackHole();
+        if (this.blackHole) {
+            this.blackHole.dispose();
+            this.blackHole = null;
+        }
         this.blackHoleObject = null;
     }
 
