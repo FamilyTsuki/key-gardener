@@ -279,7 +279,10 @@ export const fr = {
         fallRight: "droite",
         fallDeep: "profondeur : ",
         duelDataLost: "Données de duel perdues. Veuillez relancer le duel.",
-        deadCrushed: "Écrasé par le décor."
+        deadCrushed: "Écrasé par le décor.",
+        audioPermissionPrefix: "Appuyez sur",
+        audioPermissionKey: "Espace",
+        audioPermissionSuffix: "pour jouer"
     },
     
     /* ============================================================

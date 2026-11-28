@@ -29,6 +29,7 @@ export default class HomeView extends AbstractView {
             src: imgSrc,
             alt: altText,
             className: "first-home-img",
+            decoding: "async",
         });
         if (window.incrementLoader) window.incrementLoader();
         img.onload = () => { if (window.decrementLoader) window.decrementLoader(); };
@@ -42,6 +43,7 @@ export default class HomeView extends AbstractView {
             img,
             el("div", { className: "hologram-scanlines" }),
             el("div", { className: "hologram-noise" }),
+            el("div", { className: "hologram-slice" }),
             el("div", { className: "hologram-tear-layer" })
         );
     }
@@ -230,6 +232,7 @@ export default class HomeView extends AbstractView {
             };
             const handleMouseEnter = () => {
                 wrapper.targetHoverIntensity = 1;
+                if (this.wakeGlitchLoop) this.wakeGlitchLoop();
             };
             const handleMouseLeave = () => {
                 wrapper.targetHoverIntensity = 0;
@@ -264,6 +267,7 @@ export default class HomeView extends AbstractView {
         };
         scrollTarget.addEventListener("scroll", this.boundScrollListener, { passive: true });
         const animate = () => {
+            this.glitchFrameId = null;
             if (!this.isCurrentView) {
                 return;
             }
@@ -283,7 +287,7 @@ export default class HomeView extends AbstractView {
                         wrapper.style.setProperty("--hologram-filter", "url(#hologram-distortion-filter)");
                         wrapper.style.setProperty("--hologram-mouse-filter", "url(#hologram-mouse-filter)");
                     } else {
-                        wrapper.style.setProperty("--hologram-filter", "none");
+                        wrapper.style.removeProperty("--hologram-filter");
                         wrapper.style.setProperty("--hologram-mouse-filter", "none");
                     }
                 }
@@ -327,10 +331,17 @@ export default class HomeView extends AbstractView {
                     mouseMap.setAttribute("scale", "0");
                     lastMouseScale = "0";
                 }
+                // Nothing hovered and every filter reset: sleep until the next mouseenter
+                const settled = Array.from(wrappers).every(w => w.targetHoverIntensity === 0 && w.currentHoverIntensity === 0);
+                if (settled) return;
             }
             this.glitchFrameId = requestAnimationFrame(animate);
         };
-        this.glitchFrameId = requestAnimationFrame(animate);
+        this.wakeGlitchLoop = () => {
+            if (!this.glitchFrameId && this.isCurrentView) {
+                this.glitchFrameId = requestAnimationFrame(animate);
+            }
+        };
     }
 
     /**

@@ -3,6 +3,7 @@ import { AuthService } from "../../core/services/auth.service.js";
 import { el } from "../../core/utils/DOMBuilder.js";
 import { FlashMessageManager } from "../../core/utils/FlashMessageManager.js";
 import { GameEngine } from "../../game/engine/GameEngine.js";
+import { AudioManager } from "../../game/managers/AudioManager.js";
 import { SaveService } from "../../core/services/save.service.js";
 import { LanguageManager } from "../../core/utils/LanguageManager.js";
 import { SettingsModal } from "../components/SettingsModal.js";
@@ -22,6 +23,7 @@ export default class GameView extends AbstractView {
         super(params);
         this.setTitle("Game");
         this.engine = null;
+        this._cleanupAudioGate = null;
         
         this.handleEscapeKey = (e) => {
             if (e.key === "Escape") {
@@ -219,10 +221,73 @@ export default class GameView extends AbstractView {
             startMode = "training";
         }
 
+        const audioAllowed = await AudioManager.canAutoplayAudio();
+        if (!audioAllowed) {
+            await this.waitForAudioPermission();
+        }
+        if (this._isDestroyed) return;
+
         this.engine = new GameEngine(startMode, startData);
         await this.engine.init();
 
         this.engine.start();
+    }
+
+    /**
+     * Shows a prompt asking the player to press Space or click when browser autoplay blocks audio.
+     * @returns {Promise<void>}
+     */
+    waitForAudioPermission() {
+        return new Promise((resolve) => {
+            const loader = document.getElementById("global-loader");
+            if (loader) loader.classList.add("hidden");
+
+            const gate = el(
+                "div",
+                { id: "audio-unlock-gate", className: "audio-unlock-gate", role: "button", tabIndex: "0" },
+                el(
+                    "p",
+                    { className: "audio-unlock-prompt" },
+                    LanguageManager.t("game.audioPermissionPrefix") + " ",
+                    el("kbd", { className: "audio-unlock-key" }, LanguageManager.t("game.audioPermissionKey")),
+                    " " + LanguageManager.t("game.audioPermissionSuffix")
+                )
+            );
+
+            const cleanup = () => {
+                window.removeEventListener("keydown", onKeyDown, true);
+                gate.removeEventListener("click", onActivate);
+                if (gate.parentNode) gate.remove();
+                if (this._cleanupAudioGate === abortGate) this._cleanupAudioGate = null;
+            };
+
+            const onActivate = (e) => {
+                if (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                AudioManager.unlockNow();
+                cleanup();
+                resolve();
+            };
+
+            const onKeyDown = (e) => {
+                if (e.repeat) return;
+                if (e.code === "Space" || e.code === "Enter" || e.key === " ") {
+                    onActivate(e);
+                }
+            };
+
+            const abortGate = () => {
+                cleanup();
+                resolve();
+            };
+
+            this._cleanupAudioGate = abortGate;
+            window.addEventListener("keydown", onKeyDown, true);
+            gate.addEventListener("click", onActivate);
+            document.body.appendChild(gate);
+        });
     }
 
     /**
@@ -324,6 +389,10 @@ export default class GameView extends AbstractView {
      * Cleans up the game view and stops the engine.
      */
     destroy() {
+        this._isDestroyed = true;
+        if (this._cleanupAudioGate) {
+            this._cleanupAudioGate();
+        }
         document.body.classList.remove("in-game");
         if (this.savedTheme) {
             document.body.setAttribute("data-theme", this.savedTheme);

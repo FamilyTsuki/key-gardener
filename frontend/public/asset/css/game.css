@@ -1324,3 +1324,36 @@ body.dialogue-active .player-hud {
     transition: opacity 1s ease-in-out;
     opacity: 0;
 }
+
+.audio-unlock-gate {
+    position: fixed;
+    inset: 0;
+    z-index: 25000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0a0c10;
+    color: #cbd5e1;
+    cursor: pointer;
+    user-select: none;
+}
+
+.audio-unlock-prompt {
+    margin: 0;
+    font-family: monospace;
+    font-size: clamp(16px, 2vw, 20px);
+    letter-spacing: 0.04em;
+    opacity: 0.9;
+}
+
+.audio-unlock-key {
+    display: inline-block;
+    padding: 3px 10px;
+    margin: 0 4px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.05);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.9em;
+}

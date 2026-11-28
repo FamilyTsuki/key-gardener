@@ -255,7 +255,10 @@ export const en = {
         duelDataLost: "Duel data lost. Please restart the duel.",
         deathDevoured: "The enemy devoured you.",
         deathCrushed: "Crushed by an enemy.",
-        deadCrushed: "Crushed by the environment."
+        deadCrushed: "Crushed by the environment.",
+        audioPermissionPrefix: "Press",
+        audioPermissionKey: "Space",
+        audioPermissionSuffix: "to play"
     },
     
     /* ============================================================

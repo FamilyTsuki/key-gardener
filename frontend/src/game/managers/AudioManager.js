@@ -5,38 +5,108 @@ export class AudioManager {
     static audioBuffers = new Map();
     static rawBuffers = new Map();
     static loadingPromises = new Map();
+    static _pendingMedia = new Set();
+    static _boundUnlock = null;
     static isUnlocked = false;
 
     static reverbNode = null;
     static useCaveEcho = false;
 
     /**
+     * Unlocks Web Audio and retries any paused media elements within a user gesture.
+     */
+    static unlockNow() {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+            this.isUnlocked = true;
+            return true;
+        }
+
+        if (!this.audioContext) {
+            this.audioContext = new AudioContextClass();
+        }
+
+        if (this.audioContext.state === "suspended") {
+            this.audioContext.resume().catch(() => {});
+        }
+
+        if (!this.reverbNode) {
+            this.setupCaveReverb();
+        }
+
+        this.isUnlocked = true;
+        this.processPendingBuffers();
+
+        if (this._pendingMedia.size > 0) {
+            for (const audio of Array.from(this._pendingMedia)) {
+                const p = audio.play();
+                if (p && typeof p.then === "function") {
+                    p.then(() => this._pendingMedia.delete(audio)).catch(() => {});
+                } else {
+                    this._pendingMedia.delete(audio);
+                }
+            }
+        }
+
+        if (this._boundUnlock) {
+            document.removeEventListener("click", this._boundUnlock, true);
+            document.removeEventListener("keydown", this._boundUnlock, true);
+            this._boundUnlock = null;
+        }
+        return true;
+    }
+
+    /**
+     * Checks whether the browser currently permits audio playback without requiring a fresh user gesture.
+     * @returns {Promise<boolean>}
+     */
+    static async canAutoplayAudio() {
+        if (this.isUnlocked && this.audioContext && this.audioContext.state === "running") {
+            return true;
+        }
+
+        if (typeof navigator !== "undefined" && navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+            return false;
+        }
+
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return true;
+
+        if (!this.audioContext) {
+            this.audioContext = new AudioContextClass();
+        }
+
+        if (this.audioContext.state === "suspended") {
+            try {
+                await this.audioContext.resume();
+            } catch (_) {
+                return false;
+            }
+        }
+
+        if (this.audioContext.state === "running") {
+            if (!this.reverbNode) this.setupCaveReverb();
+            this.isUnlocked = true;
+            this.processPendingBuffers();
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * Initializes the audio manager.
      */
     static init() {
-        if (this.isUnlocked) return;
+        if (this.isUnlocked && this.audioContext && this.audioContext.state === "running") return;
 
-        const unlock = () => {
-            if (this.isUnlocked) return;
-            
-            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-            this.audioContext = new AudioContextClass();
-
-            if (this.audioContext.state === "suspended") {
-                this.audioContext.resume();
-            }
-
-            this.setupCaveReverb();
-
-            this.isUnlocked = true;
-            this.processPendingBuffers();
-
-            document.removeEventListener("click", unlock, true);
-            document.removeEventListener("keydown", unlock, true);
-        };
-
-        document.addEventListener("click", unlock, true);
-        document.addEventListener("keydown", unlock, true);
+        if (!this._boundUnlock) {
+            this._boundUnlock = () => {
+                this.unlockNow();
+            };
+            document.addEventListener("click", this._boundUnlock, true);
+            document.addEventListener("keydown", this._boundUnlock, true);
+        }
     }
 
     /**
@@ -259,7 +329,10 @@ export class AudioManager {
 
         const playPromise = audio.play();
         if (playPromise !== undefined) {
-            playPromise.catch(error => console.warn(error));
+            playPromise.catch(() => {
+                this._pendingMedia.add(audio);
+                this.init();
+            });
         }
 
         const updateVolume = (event) => {
@@ -272,6 +345,7 @@ export class AudioManager {
         window.addEventListener("settings_updated", updateVolume);
 
         audio.stop = () => {
+            this._pendingMedia.delete(audio);
             audio.pause();
             audio.currentTime = 0;
             window.removeEventListener("settings_updated", updateVolume);
@@ -294,7 +368,10 @@ export class AudioManager {
 
         const playPromise = audio.play();
         if (playPromise !== undefined) {
-            playPromise.catch(error => console.warn(error));
+            playPromise.catch(() => {
+                this._pendingMedia.add(audio);
+                this.init();
+            });
         }
 
         const updateVolume = (event) => {
@@ -307,6 +384,7 @@ export class AudioManager {
         window.addEventListener("settings_updated", updateVolume);
 
         audio.stop = () => {
+            this._pendingMedia.delete(audio);
             audio.pause();
             audio.currentTime = 0;
             window.removeEventListener("settings_updated", updateVolume);
