@@ -184,7 +184,7 @@ export class SurvivePhase extends GamePhase {
         const rightPinky = isQwerty ? ["P"] : ["P", "M"];
 
         this.keyboard.keyboardLayout.forEach((keyObj) => {
-            if (keyObj.isGround || !keyObj.mesh) return;
+            if (keyObj.isGround) return;
 
             const keyChar = keyObj.key.toUpperCase();
             let color = 0x111111;
@@ -198,8 +198,8 @@ export class SurvivePhase extends GamePhase {
             else if (ringRight.includes(keyChar)) color = 0x8ae656;
             else if (rightPinky.includes(keyChar)) color = 0x56c2e6;
 
-            if (keyObj.mesh.children[1] && keyObj.mesh.children[1].material) {
-                keyObj.mesh.children[1].material.color.setHex(color);
+            if (this.keyboard && !keyObj.isGround) {
+                this.keyboard.setKeyColor(keyObj, color, true);
                 keyObj.originalColor = color;
             }
         });
@@ -314,9 +314,13 @@ export class SurvivePhase extends GamePhase {
      */
     updatePathing(deltaTime) {
         this.pathUpdateTimer += deltaTime;
-        if (this.pathUpdateTimer >= 0.5) {
+        if (this.pathUpdateTimer >= 0.1) {
             this.pathUpdateTimer = 0;
-            if (this.lastPlayerKey) this.enemies.updatePath(this.lastPlayerKey, this.keyboard);
+            if (this.lastPlayerKey && this.enemies) {
+                const total = this.enemies.container.length;
+                const batchSize = Math.max(2, Math.ceil(total / 5));
+                this.enemies.updatePath(this.lastPlayerKey, this.keyboard, batchSize);
+            }
         }
     }
 

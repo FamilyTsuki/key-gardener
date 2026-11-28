@@ -36,6 +36,7 @@ export default class Enemies {
         this.#riggedModels = riggedModels;
         this.keyboardLayout = keyboardLayout;
         this._posKeyMap = new Map();
+        this._pathCursor = 0;
 
         this.rebuildGrid(keyboardLayout);
     }
@@ -175,9 +176,13 @@ export default class Enemies {
      * @param {any} playerKey - The playerKey.
      * @param {any} keyboard - The keyboard.
      */
-    updatePath(playerKey, keyboard) {
+    updatePath(playerKey, keyboard, maxCount = Infinity) {
+        const len = this.#container.length;
+        if (len === 0) return;
+
         const allOccupied = new Set();
-        for (const other of this.#container) {
+        for (let i = 0; i < len; i++) {
+            const other = this.#container[i];
             if (!other || other.isDead || other.name === "Octopus" || other.name === "GiantBug") continue;
             if (other.actualKey) allOccupied.add(other.actualKey);
             if (other.targetedPosition) {
@@ -191,31 +196,41 @@ export default class Enemies {
             }
         }
 
-        for (const enemy of this.#container) {
-            if (enemy && enemy.name !== "Octopus" && enemy.name !== "GiantBug" && enemy.type !== "sniper" && enemy.type !== "blocker_worm" && enemy.type !== "hazard_worm") {
-                const pathKeys = findBestPath(
-                    enemy.actualKey,
-                    playerKey,
-                    this.#aStarGrid,
-                    allOccupied
-                );
+        const budget = Math.min(len, maxCount);
+        let processed = 0;
+        let steps = 0;
+        while (steps < len && processed < budget) {
+            const idx = (this._pathCursor + steps) % len;
+            steps++;
+            const enemy = this.#container[idx];
+            if (!enemy || enemy.isDead || enemy.name === "Octopus" || enemy.name === "GiantBug" || enemy.type === "sniper" || enemy.type === "blocker_worm" || enemy.type === "hazard_worm") {
+                continue;
+            }
+            processed++;
 
-                const path = [];
-                for (let i = 0; i < pathKeys.length; i++) {
-                    const keyObj = keyboard.find(pathKeys[i]);
-                    if (keyObj) path.push(keyObj);
-                }
+            const pathKeys = findBestPath(
+                enemy.actualKey,
+                playerKey,
+                this.#aStarGrid,
+                allOccupied
+            );
 
-                if (path.length > 1 && path[0].key === enemy.actualKey) {
-                    path.shift();
-                }
+            const path = [];
+            for (let i = 0; i < pathKeys.length; i++) {
+                const keyObj = keyboard.find(pathKeys[i]);
+                if (keyObj) path.push(keyObj);
+            }
 
-                if (path.length > 0) {
-                    enemy.path = path;
-                    enemy.move();
-                }
+            if (path.length > 1 && path[0].key === enemy.actualKey) {
+                path.shift();
+            }
+
+            if (path.length > 0) {
+                enemy.path = path;
+                enemy.move();
             }
         }
+        this._pathCursor = (this._pathCursor + steps) % len;
     }
 
     /**

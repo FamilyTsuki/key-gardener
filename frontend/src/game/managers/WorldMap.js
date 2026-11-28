@@ -23,6 +23,9 @@ export default class WorldMap {
         this.tileSize = tileSize;
         this.stoneTexture = stoneTexture;
         this.group = new THREE.Group();
+        this._lastPlayerX = null;
+        this._lastPlayerY = null;
+        this._lastLayoutLength = -1;
         scene.add(this.group);
 
         if (buildEnv) {
@@ -48,39 +51,50 @@ export default class WorldMap {
      */
     update(playerPosition) {
         const layout = this.#mapLayout;
+        if (!playerPosition) return;
+
+        if (
+            this._lastPlayerX === playerPosition.x &&
+            this._lastPlayerY === playerPosition.y &&
+            this._lastLayoutLength === layout.length
+        ) {
+            return;
+        }
+        this._lastPlayerX = playerPosition.x;
+        this._lastPlayerY = playerPosition.y;
+        this._lastLayoutLength = layout.length;
+
         for (let i = 0; i < layout.length; i++) {
             const tile = layout[i];
             if (!tile.mesh) continue;
 
             tile.mesh.position.y = tile.baseY;
 
-            if (playerPosition) {
-                const dx = tile.rawPosition.x - playerPosition.x;
-                const dy = tile.rawPosition.y - playerPosition.y;
-                const distSq = dx * dx + dy * dy;
+            const dx = tile.rawPosition.x - playerPosition.x;
+            const dy = tile.rawPosition.y - playerPosition.y;
+            const distSq = dx * dx + dy * dy;
 
-                let intensity = 1.0;
-                if (distSq > 16) {
-                    intensity = 0.05;
-                } else if (distSq > 4) {
-                    const dist = Math.sqrt(distSq);
-                    intensity = 1.0 - ((dist - 2.0) / 2.0) * 0.95;
-                }
+            let intensity = 1.0;
+            if (distSq > 16) {
+                intensity = 0.05;
+            } else if (distSq > 4) {
+                const dist = Math.sqrt(distSq);
+                intensity = 1.0 - ((dist - 2.0) / 2.0) * 0.95;
+            }
 
-                const r = Math.floor(255 * intensity);
-                if (tile._lastR === r) continue;
-                tile._lastR = r;
+            const r = Math.floor(255 * intensity);
+            if (tile._lastR === r) continue;
+            tile._lastR = r;
 
-                const hex = (r << 16) | (r << 8) | r;
-                const materials = tile.mesh.material;
-                materials[0].color.setHex(hex);
-                materials[1].color.setHex(hex);
+            const hex = (r << 16) | (r << 8) | r;
+            const materials = tile.mesh.material;
+            materials[0].color.setHex(hex);
+            materials[1].color.setHex(hex);
 
-                if (tile.mesh.lineMaterial) {
-                    const lineR = Math.floor(r * 0.2);
-                    const lineHex = (lineR << 16) | (lineR << 8) | lineR;
-                    tile.mesh.lineMaterial.color.setHex(lineHex);
-                }
+            if (tile.mesh.lineMaterial) {
+                const lineR = Math.floor(r * 0.2);
+                const lineHex = (lineR << 16) | (lineR << 8) | lineR;
+                tile.mesh.lineMaterial.color.setHex(lineHex);
             }
         }
     }
@@ -152,7 +166,7 @@ export default class WorldMap {
         if (tile.mesh.material) {
             const mats = Array.isArray(tile.mesh.material) ? tile.mesh.material : [tile.mesh.material];
             for (const m of mats) {
-                if (m.map && m.map !== this.stoneTexture) {
+                if (m.map && m.map !== this.stoneTexture && !m.map.userData?.shared) {
                     m.map.dispose();
                 }
                 m.dispose();
@@ -192,7 +206,7 @@ export default class WorldMap {
                 if (child.material) {
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
                     for (const m of mats) {
-                        if (m.map && m.map !== this.stoneTexture) m.map.dispose();
+                        if (m.map && m.map !== this.stoneTexture && !m.map.userData?.shared) m.map.dispose();
                         m.dispose();
                     }
                 }

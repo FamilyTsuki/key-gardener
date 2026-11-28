@@ -13,23 +13,14 @@ export class CaveDecor {
         scene.fog = new THREE.FogExp2(0x090a12, 0.015);
 
         this._buildLighting(decorGroup);
-        const particles = this._buildDustParticles(decorGroup, disposables);
+        const { particleMesh, particleData, updateParticles } = this._buildDustParticles(decorGroup, disposables);
         this._buildWalls(decorGroup, disposables);
         this._buildCaveFloor(decorGroup, disposables);
 
         let time = 0;
         return (deltaTime) => {
             time += deltaTime;
-
-            particles.forEach(p => {
-                p.position.y += Math.sin(time + p.userData.seed) * 0.01;
-                p.position.x += Math.cos(time * 0.5 + p.userData.seed) * 0.005;
-                p.position.z += Math.sin(time * 0.5 + p.userData.seed) * 0.005;
-                
-                if (p.position.y > 30) p.position.y = -10;
-                if (p.position.y < -10) p.position.y = 30;
-            });
-
+            updateParticles(time);
             return { y: 0, rotationX: 0, rotationZ: 0 };
         };
     }
@@ -56,7 +47,7 @@ export class CaveDecor {
      * @param {any} disposables - The disposables.
      */
     static _buildDustParticles(decorGroup, disposables) {
-        const particles = [];
+        const count = 50;
         const geo = new THREE.DodecahedronGeometry(0.12, 0);
         const mat = new THREE.MeshBasicMaterial({
             color: 0x55ffaa,
@@ -65,19 +56,48 @@ export class CaveDecor {
         });
         disposables.push(geo, mat);
 
-        for (let i = 0; i < 50; i++) {
-            const mesh = new THREE.Mesh(geo, mat);
-            mesh.position.set(
-                Math.random() * 60 - 15,
-                Math.random() * 30 - 5,
-                Math.random() * 60 - 30
-            );
-            mesh.userData = { seed: Math.random() * 100 };
-            decorGroup.add(mesh);
-            particles.push(mesh);
-        }
+        const particleMesh = new THREE.InstancedMesh(geo, mat, count);
+        particleMesh.frustumCulled = false;
+        const particleData = new Float32Array(count * 4);
+        const matrix = new THREE.Matrix4();
 
-        return particles;
+        for (let i = 0; i < count; i++) {
+            const x = Math.random() * 60 - 15;
+            const y = Math.random() * 30 - 5;
+            const z = Math.random() * 60 - 30;
+            const off = i * 4;
+            particleData[off] = x;
+            particleData[off + 1] = y;
+            particleData[off + 2] = z;
+            particleData[off + 3] = Math.random() * 100;
+            matrix.makeTranslation(x, y, z);
+            particleMesh.setMatrixAt(i, matrix);
+        }
+        particleMesh.instanceMatrix.needsUpdate = true;
+        decorGroup.add(particleMesh);
+
+        const updateParticles = (time) => {
+            const arr = particleMesh.instanceMatrix.array;
+            for (let i = 0; i < count; i++) {
+                const off = i * 4;
+                const seed = particleData[off + 3];
+                let x = particleData[off] + Math.cos(time * 0.5 + seed) * 0.005;
+                let y = particleData[off + 1] + Math.sin(time + seed) * 0.01;
+                let z = particleData[off + 2] + Math.sin(time * 0.5 + seed) * 0.005;
+                if (y > 30) y = -10;
+                if (y < -10) y = 30;
+                particleData[off] = x;
+                particleData[off + 1] = y;
+                particleData[off + 2] = z;
+                const mOff = i * 16;
+                arr[mOff + 12] = x;
+                arr[mOff + 13] = y;
+                arr[mOff + 14] = z;
+            }
+            particleMesh.instanceMatrix.needsUpdate = true;
+        };
+
+        return { particleMesh, particleData, updateParticles };
     }
 
     /**

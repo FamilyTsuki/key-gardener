@@ -91,13 +91,14 @@ export class SurviveRenderer {
      */
     draw(keyboard, player, enemies) {
         if (keyboard && player) {
-            keyboard.keyboardLayout.forEach((tile) => {
-                const isPlayerOnTile = player.targetPosition && 
-                    player.targetPosition.x === tile.rawPosition.x &&
-                    player.targetPosition.y === tile.rawPosition.y &&
-                    player.isAlive();
-                tile.isPressed = !!isPlayerOnTile;
-            });
+            const layout = keyboard.keyboardLayout;
+            const target = player.targetPosition;
+            const isAlive = player.isAlive();
+            for (let i = 0; i < layout.length; i++) {
+                const tile = layout[i];
+                if (tile.isGround) continue;
+                tile.isPressed = !!(isAlive && target && target.x === tile.rawPosition.x && target.y === tile.rawPosition.y);
+            }
             keyboard.update(enemies);
         }
     }

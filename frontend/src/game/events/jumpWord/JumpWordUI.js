@@ -7,6 +7,7 @@ export class JumpWordUI {
         this.wordDisplay = null;
         this.gaugeFillEl = null;
         this.gaugeTextEl = null;
+        this._wordNodes = new Map();
     }
 
     /**
@@ -83,29 +84,49 @@ export class JumpWordUI {
     updateWordDisplay(activeWords, currentWordId, currentTyped) {
         if (!this.wordDisplay) return;
 
-        const existingIds = new Set(activeWords.map(w => "word-" + w.id));
-        Array.from(this.wordDisplay.children).forEach(child => {
-            if (!existingIds.has(child.id)) {
-                child.remove();
-            }
-        });
+        const existingIds = new Set();
+        for (let i = 0; i < activeWords.length; i++) {
+            existingIds.add(activeWords[i].id);
+        }
 
-        activeWords.forEach(ws => {
-            let wordEl = document.getElementById("word-" + ws.id);
-            if (!wordEl) {
-                wordEl = document.createElement("div");
+        for (const [id, entry] of this._wordNodes) {
+            if (!existingIds.has(id)) {
+                entry.el.remove();
+                this._wordNodes.delete(id);
+            }
+        }
+
+        for (let i = 0; i < activeWords.length; i++) {
+            const ws = activeWords[i];
+            let entry = this._wordNodes.get(ws.id);
+            if (!entry) {
+                const wordEl = document.createElement("div");
                 wordEl.id = "word-" + ws.id;
                 wordEl.classList.add("mission-word");
+                wordEl.style.left = ws.x + "%";
+                wordEl.style.top = ws.y + "%";
                 this.wordDisplay.appendChild(wordEl);
+                entry = { el: wordEl, lastRenderKey: null };
+                this._wordNodes.set(ws.id, entry);
             }
 
-            wordEl.style.left = ws.x + "%";
-            wordEl.style.top = ws.y + "%";
-            wordEl.style.transform = `translate(-50%, -50%) scale(${ws.scale})`;
-            wordEl.style.opacity = (ws.phase === "completed") ? ws.opacity : ws.scale;
+            const wordEl = entry.el;
+            const targetOpacity = ws.phase === "completed" ? ws.opacity : ws.scale;
+            wordEl.style.transform = `translate3d(-50%, -50%, 0) scale(${ws.scale.toFixed(3)})`;
+            wordEl.style.opacity = targetOpacity.toFixed(3);
 
-            this.renderWordSpans(ws, wordEl, currentWordId, currentTyped);
-        });
+            const isCurrent = currentWordId === ws.id;
+            const renderKey = ws.phase === "completed"
+                ? `c:${ws.word}`
+                : isCurrent
+                    ? `a:${currentTyped}:${ws.errorFlash ? 1 : 0}`
+                    : `i:${ws.word}`;
+
+            if (entry.lastRenderKey !== renderKey) {
+                entry.lastRenderKey = renderKey;
+                this.renderWordSpans(ws, wordEl, currentWordId, currentTyped);
+            }
+        }
     }
 
     /**
@@ -159,6 +180,7 @@ export class JumpWordUI {
      * Cleans up the jump word UI component resources.
      */
     cleanup() {
+        this._wordNodes.clear();
         if (this.uiOverlay) {
             this.uiOverlay.remove();
             this.uiOverlay = null;

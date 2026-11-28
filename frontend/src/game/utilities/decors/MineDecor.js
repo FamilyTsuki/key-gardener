@@ -14,28 +14,22 @@ export class MineDecor {
 
         this._buildMineElevator(decorGroup, disposables);
         const topLight = this._buildMineLighting(decorGroup);
-        const lines = this._buildMineParticles(decorGroup, disposables);
+        const { updateParticles } = this._buildMineParticles(decorGroup, disposables);
         const scrollingWalls = this._buildMineWalls(decorGroup, disposables);
         this._buildMineClutter(decorGroup, disposables);
 
         return () => {
             topLight.intensity = 3.5 + Math.random() * 1.5;
-            
-            lines.forEach(line => {
-                line.position.y += 2.0; 
-                if (line.position.y > 60) {
-                    line.position.y = -20;
-                    line.position.x = Math.random() * 60 - 15;
-                    line.position.z = Math.random() * 60 - 30;
-                }
-            });
 
-            scrollingWalls.forEach(wallGroup => {
+            updateParticles();
+
+            for (let i = 0; i < scrollingWalls.length; i++) {
+                const wallGroup = scrollingWalls[i];
                 wallGroup.position.y += 2;
                 if (wallGroup.position.y > 150) {
                     wallGroup.position.y -= 400;
                 }
-            });
+            }
 
             return { y: 0, rotationX: 0, rotationZ: 0 };
         };
@@ -226,49 +220,49 @@ export class MineDecor {
         });
         disposables.push(grateMat);
 
-        const createAccordionGrate = (w, h, segs) => {
-            const group = new THREE.Group();
+        const createAccordionGrateMatrices = (w, h, segs, baseX, baseY, baseZ, rotY) => {
             const segW = w / segs;
             const diag = Math.sqrt(segW * segW + h * h);
             const angle = Math.atan2(h, segW);
-            const cylGeo = new THREE.CylinderGeometry(0.3, 0.3, diag, 4);
-            disposables.push(cylGeo);
-            
-            for(let i = 0; i < segs; i++) {
+            const wallQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+            const wallPos = new THREE.Vector3(baseX, baseY, baseZ);
+            const wallMat = new THREE.Matrix4().compose(wallPos, wallQuat, new THREE.Vector3(1, 1, 1));
+            const dummy = new THREE.Object3D();
+            const matrices = [];
+
+            for (let i = 0; i < segs; i++) {
                 const x = -w / 2 + segW / 2 + i * segW;
-                
-                const cross1 = new THREE.Mesh(cylGeo, grateMat);
-                cross1.position.set(x, h / 2, 0);
-                cross1.rotation.z = angle;
-                group.add(cross1);
-                
-                const cross2 = new THREE.Mesh(cylGeo, grateMat);
-                cross2.position.set(x, h / 2, 0);
-                cross2.rotation.z = -angle;
-                group.add(cross2);
+                dummy.position.set(x, h / 2, 0);
+                dummy.rotation.set(0, 0, angle);
+                dummy.scale.set(1, diag, 1);
+                dummy.updateMatrix();
+                matrices.push(wallMat.clone().multiply(dummy.matrix));
+
+                dummy.rotation.set(0, 0, -angle);
+                dummy.updateMatrix();
+                matrices.push(wallMat.clone().multiply(dummy.matrix));
             }
-            return group;
+            return matrices;
         };
 
         const grateH = 8;
-        
-        const gBack = createAccordionGrate(40, grateH, 10);
-        gBack.position.set(16, -0.5, -20);
-        decorGroup.add(gBack);
+        const unitCylGeo = new THREE.CylinderGeometry(0.3, 0.3, 1, 4);
+        disposables.push(unitCylGeo);
 
-        const gFront = createAccordionGrate(40, grateH, 10);
-        gFront.position.set(16, -0.5, 20);
-        decorGroup.add(gFront);
-
-        const gLeft = createAccordionGrate(40, grateH, 10);
-        gLeft.rotation.y = Math.PI / 2;
-        gLeft.position.set(-4, -0.5, 0);
-        decorGroup.add(gLeft);
-
-        const gRight = createAccordionGrate(40, grateH, 10);
-        gRight.rotation.y = Math.PI / 2;
-        gRight.position.set(36, -0.5, 0);
-        decorGroup.add(gRight);
+        const allGrateMatrices = [
+            ...createAccordionGrateMatrices(40, grateH, 10, 16, -0.5, -20, 0),
+            ...createAccordionGrateMatrices(40, grateH, 10, 16, -0.5, 20, 0),
+            ...createAccordionGrateMatrices(40, grateH, 10, -4, -0.5, 0, Math.PI / 2),
+            ...createAccordionGrateMatrices(40, grateH, 10, 36, -0.5, 0, Math.PI / 2),
+        ];
+        const grateInstanced = new THREE.InstancedMesh(unitCylGeo, grateMat, allGrateMatrices.length);
+        for (let i = 0; i < allGrateMatrices.length; i++) {
+            grateInstanced.setMatrixAt(i, allGrateMatrices[i]);
+        }
+        grateInstanced.instanceMatrix.needsUpdate = true;
+        grateInstanced.matrixAutoUpdate = false;
+        grateInstanced.updateMatrix();
+        decorGroup.add(grateInstanced);
 
         const trimBack = new THREE.Mesh(beamHGeo, brassMat);
         trimBack.position.set(16, 7.5, -20);
@@ -315,19 +309,45 @@ export class MineDecor {
         const lineGeo = new THREE.CylinderGeometry(0.04, 0.04, 8, 4);
         const lineMat = new THREE.MeshBasicMaterial({ color: 0xaaaaaa, transparent: true, opacity: 0.4 });
         disposables.push(lineGeo, lineMat);
-        
-        const lines = [];
-        for(let i = 0; i < particleCount; i++) {
-            const line = new THREE.Mesh(lineGeo, lineMat);
-            line.position.set(
-                Math.random() * 60 - 15,
-                Math.random() * 80 - 20,
-                Math.random() * 60 - 30
-            );
-            decorGroup.add(line);
-            lines.push(line);
+
+        const lineMesh = new THREE.InstancedMesh(lineGeo, lineMat, particleCount);
+        lineMesh.frustumCulled = false;
+        const positions = new Float32Array(particleCount * 3);
+        const matrix = new THREE.Matrix4();
+
+        for (let i = 0; i < particleCount; i++) {
+            const x = Math.random() * 60 - 15;
+            const y = Math.random() * 80 - 20;
+            const z = Math.random() * 60 - 30;
+            const off = i * 3;
+            positions[off] = x;
+            positions[off + 1] = y;
+            positions[off + 2] = z;
+            matrix.makeTranslation(x, y, z);
+            lineMesh.setMatrixAt(i, matrix);
         }
-        return lines;
+        lineMesh.instanceMatrix.needsUpdate = true;
+        decorGroup.add(lineMesh);
+
+        const updateParticles = () => {
+            const arr = lineMesh.instanceMatrix.array;
+            for (let i = 0; i < particleCount; i++) {
+                const off = i * 3;
+                let y = positions[off + 1] + 2.0;
+                if (y > 60) {
+                    y = -20;
+                    positions[off] = Math.random() * 60 - 15;
+                    positions[off + 2] = Math.random() * 60 - 30;
+                    arr[i * 16 + 12] = positions[off];
+                    arr[i * 16 + 14] = positions[off + 2];
+                }
+                positions[off + 1] = y;
+                arr[i * 16 + 13] = y;
+            }
+            lineMesh.instanceMatrix.needsUpdate = true;
+        };
+
+        return { updateParticles };
     }
 
     /**

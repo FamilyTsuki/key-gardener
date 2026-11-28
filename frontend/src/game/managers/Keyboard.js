@@ -5,7 +5,10 @@ import Key from "../models/Key.js";
  * Manages the virtual keyboard rendering and logic.
  */
 const _textTextureCache = new Map();
+const _letterAtlasCache = new Map();
 const _sharedTextureLoader = new THREE.TextureLoader();
+const _keyDummy = new THREE.Object3D();
+const _tmpKeyColor = new THREE.Color();
 let _cachedStoneTexture = null;
 
 function getSharedStoneTexture() {
@@ -43,6 +46,11 @@ export default class Keyboard {
         this.options = options;
         this.group = new THREE.Group();
         this._ownedDisposables = [];
+        this._activeKeys = [];
+        this._ringInstanced = null;
+        this._capInstanced = null;
+        this._bronzeInstanced = null;
+        this._letterInstanced = null;
         scene.add(this.group);
 
         this.loadAndCreateKeys(scene);
@@ -123,14 +131,20 @@ export default class Keyboard {
             : new THREE.CylinderGeometry(1.0 * Math.SQRT2, 1.2 * Math.SQRT2, 0.35, 4);
             
         const capMat = isStyx
-            ? new THREE.MeshStandardMaterial({ color: 0x1d2432, roughness: 0.8 })
+            ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })
             : isGrotte
-            ? new THREE.MeshStandardMaterial({ map: stoneTexture, color: 0x5c5043, roughness: 0.9 })
+            ? new THREE.MeshStandardMaterial({ map: stoneTexture, color: 0xffffff, roughness: 0.9 })
             : isDungeon
-            ? new THREE.MeshStandardMaterial({ map: stoneTexture, color: 0xaaaaaa, roughness: 0.9 })
+            ? new THREE.MeshStandardMaterial({ map: stoneTexture, color: 0xffffff, roughness: 0.9 })
             : isTraining
-            ? new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.7 })
-            : new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8, metalness: 0.1 });
+            ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 })
+            : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.1 });
+
+        const capHalfHeight = isStyx ? 0.225 : isDungeon ? 0.225 : isTraining ? 0.2 : 0.175;
+        const unpressedColor = isStyx ? 0x1d2432 : isGrotte ? 0x5c5043 : isDungeon ? 0xaaaaaa : isTraining ? 0x222222 : 0x111111;
+        const rotY = (!isStyx && !isDungeon && !isTraining) ? Math.PI / 4 : 0;
+        const letterY = isStyx ? 0.24 : isDungeon ? 0.235 : isTraining ? 0.21 : 0.18;
+        this._layoutMetrics = { capHalfHeight, rotY, letterY };
 
         const planeGeometry = new THREE.PlaneGeometry(1.8, 1.8);
         const sharedGroundBoxGeo = isDungeon ? new THREE.BoxGeometry(2.9, 0.4, 2.9) : null;
@@ -150,105 +164,145 @@ export default class Keyboard {
         if (sharedGroundRingGeo) this._ownedDisposables.push(sharedGroundRingGeo, sharedGroundCapGeo, sharedGroundMat);
 
         const textColor = isStyx ? "#00ffff" : isGrotte ? "#00ffaa" : isDungeon ? "#ff3300" : isTraining ? "#ffffff" : "#c5a059";
+        const nonDungeonGroundMatrices = !isDungeon && hasPadding ? [] : null;
+        const groundDummy = nonDungeonGroundMatrices ? new THREE.Object3D() : null;
+        const activeKeys = [];
 
         this.#keyboardLayout.forEach((keyObj) => {
-            const keyGroup = new THREE.Group();
-
             if (keyObj.isGround) {
                 if (!hasPadding) return;
-                if (isDungeon) {
-                    const randMat = dungeonFloorMats[Math.floor(Math.random() * dungeonFloorMats.length)];
-                    const groundMesh = new THREE.Mesh(sharedGroundBoxGeo, randMat);
-                    
-                    groundMesh.rotation.y = Math.floor(Math.random() * 4) * (Math.PI / 2);
-                    groundMesh.rotation.x = (Math.random() - 0.5) * 0.05;
-                    groundMesh.rotation.z = (Math.random() - 0.5) * 0.05;
-                    groundMesh.scale.set(
-                        0.95 + Math.random() * 0.1,
-                        0.6 + Math.random() * 0.6,
-                        0.95 + Math.random() * 0.1
-                    );
-                    groundMesh.position.set((Math.random() - 0.5) * 0.15, 0, (Math.random() - 0.5) * 0.15);
-                    groundMesh.matrixAutoUpdate = false;
-                    groundMesh.updateMatrix();
-                    keyGroup.add(groundMesh);
-                } else {
-                    const ringMesh = new THREE.Mesh(sharedGroundRingGeo, sharedGroundMat);
-                    const capMesh = new THREE.Mesh(sharedGroundCapGeo, sharedGroundMat);
-                    ringMesh.matrixAutoUpdate = false;
-                    ringMesh.updateMatrix();
-                    capMesh.matrixAutoUpdate = false;
-                    capMesh.updateMatrix();
-                    keyGroup.add(ringMesh);
-                    keyGroup.add(capMesh);
-                }
-            } else {
-                const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-                const clonedCapMat = capMat.clone();
-                this._ownedDisposables.push(clonedCapMat);
-                const capMesh = new THREE.Mesh(capGeo, clonedCapMat);
-                if (!isStyx && !isDungeon && !isTraining) {
-                    ringMesh.rotation.y = Math.PI / 4;
-                    capMesh.rotation.y = Math.PI / 4;
-                }
-                ringMesh.matrixAutoUpdate = false;
-                ringMesh.updateMatrix();
-                capMesh.matrixAutoUpdate = false;
-                capMesh.updateMatrix();
-                keyGroup.add(ringMesh);
-                keyGroup.add(capMesh);
-
-                if (isDungeon && !isGrotte) {
-                    const bronzeMesh = new THREE.Mesh(bronzeGeo, bronzeMat);
-                    bronzeMesh.position.y = 0.15;
-                    bronzeMesh.matrixAutoUpdate = false;
-                    bronzeMesh.updateMatrix();
-                    keyGroup.add(bronzeMesh);
+                if (!isDungeon) {
+                    keyObj.surfaceHeight = 0.05 + 0.125;
+                    groundDummy.position.set(keyObj.x, 0.05, keyObj.y);
+                    groundDummy.rotation.set(0, 0, 0);
+                    groundDummy.scale.set(1, 1, 1);
+                    groundDummy.updateMatrix();
+                    nonDungeonGroundMatrices.push(groundDummy.matrix.clone());
+                    return;
                 }
 
-                const letterTexture = getCachedTextTexture(
-                    keyObj.key.toUpperCase(),
-                    textColor,
-                    "rgba(0,0,0,0)",
-                    180,
-                    this.theme
+                const keyGroup = new THREE.Group();
+                const randMat = dungeonFloorMats[Math.floor(Math.random() * dungeonFloorMats.length)];
+                const groundMesh = new THREE.Mesh(sharedGroundBoxGeo, randMat);
+
+                groundMesh.rotation.y = Math.floor(Math.random() * 4) * (Math.PI / 2);
+                groundMesh.rotation.x = (Math.random() - 0.5) * 0.05;
+                groundMesh.rotation.z = (Math.random() - 0.5) * 0.05;
+                groundMesh.scale.set(
+                    0.95 + Math.random() * 0.1,
+                    0.6 + Math.random() * 0.6,
+                    0.95 + Math.random() * 0.1
                 );
+                groundMesh.position.set((Math.random() - 0.5) * 0.15, 0, (Math.random() - 0.5) * 0.15);
+                groundMesh.matrixAutoUpdate = false;
+                groundMesh.updateMatrix();
+                keyGroup.add(groundMesh);
 
-                const planeMaterial = new THREE.MeshBasicMaterial({
-                    map: letterTexture,
-                    transparent: true,
-                    side: THREE.FrontSide,
-                });
-                this._ownedDisposables.push(planeMaterial);
-                
-                const letterPlane = new THREE.Mesh(planeGeometry, planeMaterial);
-                const letterY = isStyx ? 0.24 : isDungeon ? 0.235 : isTraining ? 0.21 : 0.18;
-                letterPlane.position.set(0, letterY, 0);
-                letterPlane.rotation.x = -Math.PI / 2;
-                letterPlane.matrixAutoUpdate = false;
-                letterPlane.updateMatrix();
-
-                keyGroup.add(letterPlane);
-            }
-
-            let yOffset = 0.15;
-            
-            if (keyObj.isGround) {
-                if (isDungeon) {
-                    yOffset = (Math.random() - 0.5) * 0.25;
-                } else {
-                    yOffset = 0.05;
-                }
-            }
-            keyGroup.position.set(keyObj.x, yOffset, keyObj.y);
-            if (keyObj.isGround) {
+                const yOffset = (Math.random() - 0.5) * 0.25;
+                keyGroup.position.set(keyObj.x, yOffset, keyObj.y);
                 keyGroup.matrixAutoUpdate = false;
                 keyGroup.updateMatrix();
+
+                keyObj.mesh = keyGroup;
+                this.group.add(keyGroup);
+                return;
             }
 
-            keyObj.mesh = keyGroup;
-            this.group.add(keyGroup);
+            keyObj._instanceIdx = activeKeys.length;
+            keyObj.surfaceHeight = 0.15 + capHalfHeight;
+            keyObj._lastY = 0.15;
+            keyObj._lastColor = unpressedColor;
+            keyObj._currentColor = unpressedColor;
+            activeKeys.push(keyObj);
         });
+
+        this._activeKeys = activeKeys;
+        const activeCount = activeKeys.length;
+        if (activeCount > 0) {
+            const uniqueLabels = [];
+            const seenLabels = new Set();
+            for (let i = 0; i < activeCount; i++) {
+                const label = activeKeys[i].key.toUpperCase();
+                if (!seenLabels.has(label)) {
+                    seenLabels.add(label);
+                    uniqueLabels.push(label);
+                }
+            }
+
+            const { texture: atlasTex, rectMap } = getCachedLetterAtlas(uniqueLabels, textColor, 180, this.theme);
+            const uvRects = new Float32Array(activeCount * 4);
+            planeGeometry.setAttribute("aUvRect", new THREE.InstancedBufferAttribute(uvRects, 4));
+
+            const planeMaterial = new THREE.MeshBasicMaterial({
+                map: atlasTex,
+                transparent: true,
+                depthWrite: false,
+                side: THREE.FrontSide,
+            });
+            planeMaterial.customProgramCacheKey = () => "keyboard_letter_atlas_v1";
+            planeMaterial.onBeforeCompile = (shader) => {
+                shader.vertexShader = `attribute vec4 aUvRect;\n${shader.vertexShader}`.replace(
+                    "#include <uv_vertex>",
+                    `#include <uv_vertex>
+                    #ifdef USE_MAP
+                        vMapUv = ( mapTransform * vec3( MAP_UV * aUvRect.zw + aUvRect.xy, 1 ) ).xy;
+                    #endif`
+                );
+            };
+            this._ownedDisposables.push(planeMaterial);
+
+            this._ringInstanced = new THREE.InstancedMesh(ringGeo, ringMat, activeCount);
+            this._capInstanced = new THREE.InstancedMesh(capGeo, capMat, activeCount);
+            this._letterInstanced = new THREE.InstancedMesh(planeGeometry, planeMaterial, activeCount);
+            this._bronzeInstanced = (isDungeon && !isGrotte)
+                ? new THREE.InstancedMesh(bronzeGeo, bronzeMat, activeCount)
+                : null;
+
+            for (let idx = 0; idx < activeCount; idx++) {
+                const keyObj = activeKeys[idx];
+                const label = keyObj.key.toUpperCase();
+                const rect = rectMap.get(label) || [0, 0, 1, 1];
+                const rOff = idx * 4;
+                uvRects[rOff] = rect[0];
+                uvRects[rOff + 1] = rect[1];
+                uvRects[rOff + 2] = rect[2];
+                uvRects[rOff + 3] = rect[3];
+
+                this._setKeyMatricesAt(keyObj, 0.15);
+                this._capInstanced.setColorAt(idx, _tmpKeyColor.setHex(unpressedColor));
+            }
+
+            this._ringInstanced.instanceMatrix.needsUpdate = true;
+            this._capInstanced.instanceMatrix.needsUpdate = true;
+            if (this._capInstanced.instanceColor) this._capInstanced.instanceColor.needsUpdate = true;
+            this._letterInstanced.instanceMatrix.needsUpdate = true;
+            this._ringInstanced.frustumCulled = false;
+            this._capInstanced.frustumCulled = false;
+            this._letterInstanced.frustumCulled = false;
+            this.group.add(this._ringInstanced, this._capInstanced, this._letterInstanced);
+
+            if (this._bronzeInstanced) {
+                this._bronzeInstanced.instanceMatrix.needsUpdate = true;
+                this._bronzeInstanced.frustumCulled = false;
+                this.group.add(this._bronzeInstanced);
+            }
+        }
+
+        if (nonDungeonGroundMatrices && nonDungeonGroundMatrices.length > 0) {
+            const instancedRings = new THREE.InstancedMesh(sharedGroundRingGeo, sharedGroundMat, nonDungeonGroundMatrices.length);
+            const instancedCaps = new THREE.InstancedMesh(sharedGroundCapGeo, sharedGroundMat, nonDungeonGroundMatrices.length);
+            for (let idx = 0; idx < nonDungeonGroundMatrices.length; idx++) {
+                instancedRings.setMatrixAt(idx, nonDungeonGroundMatrices[idx]);
+                instancedCaps.setMatrixAt(idx, nonDungeonGroundMatrices[idx]);
+            }
+            instancedRings.instanceMatrix.needsUpdate = true;
+            instancedCaps.instanceMatrix.needsUpdate = true;
+            instancedRings.matrixAutoUpdate = false;
+            instancedCaps.matrixAutoUpdate = false;
+            instancedRings.updateMatrix();
+            instancedCaps.updateMatrix();
+            this.group.add(instancedRings, instancedCaps);
+        }
 
         if (isDungeon && !isGrotte && hasPadding) {
             const occupiedCoords = new Set();
@@ -305,33 +359,106 @@ export default class Keyboard {
      * Updates the visuals of the keys based on their state (e.g., pressed).
      * @param {any} enemiesManager - The enemiesManager.
      */
+    _setKeyMatricesAt(keyObj, yOffset) {
+        const idx = keyObj._instanceIdx;
+        if (idx === undefined) return;
+        const { rotY, letterY } = this._layoutMetrics;
+
+        _keyDummy.position.set(keyObj.x, yOffset, keyObj.y);
+        _keyDummy.rotation.set(0, rotY, 0);
+        _keyDummy.scale.set(1, 1, 1);
+        _keyDummy.updateMatrix();
+
+        if (this._ringInstanced) this._ringInstanced.setMatrixAt(idx, _keyDummy.matrix);
+        if (this._capInstanced) this._capInstanced.setMatrixAt(idx, _keyDummy.matrix);
+
+        if (this._bronzeInstanced) {
+            _keyDummy.position.set(keyObj.x, yOffset + 0.15, keyObj.y);
+            _keyDummy.rotation.set(0, 0, 0);
+            _keyDummy.updateMatrix();
+            this._bronzeInstanced.setMatrixAt(idx, _keyDummy.matrix);
+        }
+
+        if (this._letterInstanced) {
+            _keyDummy.position.set(keyObj.x, yOffset + letterY, keyObj.y);
+            _keyDummy.rotation.set(-Math.PI / 2, 0, 0);
+            _keyDummy.updateMatrix();
+            this._letterInstanced.setMatrixAt(idx, _keyDummy.matrix);
+        }
+    }
+
+    /**
+     * Sets the visual color of an individual active key cap.
+     */
+    setKeyColor(keyObj, colorHex, trackAsLast = false) {
+        if (!keyObj || !this._capInstanced || keyObj._instanceIdx === undefined) return;
+        this._capInstanced.setColorAt(keyObj._instanceIdx, _tmpKeyColor.setHex(colorHex));
+        if (this._capInstanced.instanceColor) {
+            this._capInstanced.instanceColor.needsUpdate = true;
+        }
+        keyObj._currentColor = colorHex;
+        if (trackAsLast) {
+            keyObj._lastColor = colorHex;
+        }
+    }
+
+    /**
+     * Gets the current color hex of an active key cap.
+     */
+    getKeyColor(keyObj) {
+        if (!keyObj) return 0x111111;
+        return keyObj._currentColor !== undefined ? keyObj._currentColor : 0x111111;
+    }
+
+    /**
+     * Updates the visuals of the keys based on their state (e.g., pressed).
+     * @param {any} enemiesManager - The enemiesManager.
+     */
     update(enemiesManager = null) {
         const isStyx = this.theme === "styx";
         const isGrotte = this.theme === "grotte";
         const isDungeon = this.theme === "dungeon" || isGrotte;
         const isTraining = this.theme === "training";
-        
+
         const pressedColor = isStyx ? 0x00ffff : isGrotte ? 0x00ffaa : isDungeon ? 0xff3300 : isTraining ? 0x999999 : 0xc5a059;
         const unpressedColor = isStyx ? 0x1d2432 : isGrotte ? 0x5c5043 : isDungeon ? 0xaaaaaa : isTraining ? 0x222222 : 0x111111;
         const pressedY = isStyx ? 0.0 : isDungeon ? -0.1 : isTraining ? 0.0 : 0.05;
+        const capHalfHeight = this._layoutMetrics ? this._layoutMetrics.capHalfHeight : 0.225;
 
-        for (let i = 0; i < this.#keyboardLayout.length; i++) {
-            const keyObj = this.#keyboardLayout[i];
-            if (keyObj.isGround || !keyObj.mesh) continue;
+        let matricesDirty = false;
+        let colorsDirty = false;
 
+        for (let i = 0; i < this._activeKeys.length; i++) {
+            const keyObj = this._activeKeys[i];
             const desiredColor = keyObj.isPressed
                 ? pressedColor
                 : (keyObj.defaultTrainingColor !== undefined ? keyObj.defaultTrainingColor : unpressedColor);
             const desiredY = keyObj.isPressed ? pressedY : 0.15;
 
             if (keyObj._lastY !== desiredY) {
-                keyObj.mesh.position.y = desiredY;
                 keyObj._lastY = desiredY;
+                keyObj.surfaceHeight = desiredY + capHalfHeight;
+                this._setKeyMatricesAt(keyObj, desiredY);
+                matricesDirty = true;
             }
             if (keyObj._lastColor !== desiredColor) {
-                keyObj.mesh.children[1].material.color.setHex(desiredColor);
                 keyObj._lastColor = desiredColor;
+                keyObj._currentColor = desiredColor;
+                if (this._capInstanced) {
+                    this._capInstanced.setColorAt(keyObj._instanceIdx, _tmpKeyColor.setHex(desiredColor));
+                    colorsDirty = true;
+                }
             }
+        }
+
+        if (matricesDirty) {
+            if (this._ringInstanced) this._ringInstanced.instanceMatrix.needsUpdate = true;
+            if (this._capInstanced) this._capInstanced.instanceMatrix.needsUpdate = true;
+            if (this._bronzeInstanced) this._bronzeInstanced.instanceMatrix.needsUpdate = true;
+            if (this._letterInstanced) this._letterInstanced.instanceMatrix.needsUpdate = true;
+        }
+        if (colorsDirty && this._capInstanced && this._capInstanced.instanceColor) {
+            this._capInstanced.instanceColor.needsUpdate = true;
         }
     }
 
@@ -354,6 +481,11 @@ export default class Keyboard {
             }
         }
         this._ownedDisposables = [];
+        this._activeKeys = [];
+        this._ringInstanced = null;
+        this._capInstanced = null;
+        this._bronzeInstanced = null;
+        this._letterInstanced = null;
         if (this.group) {
             while (this.group.children.length > 0) {
                 this.group.remove(this.group.children[0]);
@@ -414,6 +546,66 @@ export default class Keyboard {
         );
         return new Keyboard(keys, initialSize, scene, theme, options);
     }
+}
+
+/**
+ * Builds and caches a single Texture Atlas containing all key labels for a theme.
+ */
+function getCachedLetterAtlas(labels, color = "black", fontSize = 180, theme = "mine") {
+    const sortedKey = `${theme}:${color}:${fontSize}:${labels.slice().sort().join(",")}`;
+    const cached = _letterAtlasCache.get(sortedKey);
+    if (cached) return cached;
+
+    const count = Math.max(1, labels.length);
+    const cols = Math.min(8, Math.max(1, count));
+    const rows = Math.ceil(count / cols);
+    const cellSize = 128;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = cols * cellSize;
+    canvas.height = rows * cellSize;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (theme === "dungeon") {
+        ctx.shadowColor = "#ff2200";
+        ctx.shadowBlur = 9;
+    } else if (theme === "grotte") {
+        ctx.shadowColor = "#00ffaa";
+        ctx.shadowBlur = 9;
+    } else if (theme === "styx") {
+        ctx.shadowColor = "#00ffff";
+        ctx.shadowBlur = 9;
+    }
+
+    const scaledFont = Math.round((fontSize * cellSize) / 256);
+    ctx.font = `bold ${scaledFont}px Arial`;
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    const rectMap = new Map();
+    const uScale = 1 / cols;
+    const vScale = 1 / rows;
+
+    for (let i = 0; i < labels.length; i++) {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const cx = col * cellSize + cellSize / 2;
+        const cy = row * cellSize + cellSize / 2;
+        ctx.fillText(labels[i], cx, cy);
+
+        // flipY = true puts canvas row 0 at the top of WebGL v (v = 1 - 1/rows .. 1)
+        const uOffset = col * uScale;
+        const vOffset = 1 - (row + 1) * vScale;
+        rectMap.set(labels[i], [uOffset, vOffset, uScale, vScale]);
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.needsUpdate = true;
+    const result = { texture, rectMap };
+    _letterAtlasCache.set(sortedKey, result);
+    return result;
 }
 
 /**

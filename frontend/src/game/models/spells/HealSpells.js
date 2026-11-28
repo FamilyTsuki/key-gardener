@@ -2,6 +2,8 @@ import Spell from "../Spell.js";
 import * as THREE from "three";
 import { AudioManager } from "../../managers/AudioManager.js";
 
+const _sharedHealGeo = new THREE.SphereGeometry(1.5, 16, 12);
+
 /**
  * HealSpell that restores the player's health points.
  * Inherits from Spell.
@@ -37,7 +39,6 @@ export default class HealSpell extends Spell {
      * @param {any} player - The player.
      */
     triggerVisualEffect(player) {
-        const geometry = new THREE.SphereGeometry(1.5, 32, 32);
         const material = new THREE.MeshBasicMaterial({
             color: 0x00ff00,
             transparent: true,
@@ -45,7 +46,7 @@ export default class HealSpell extends Spell {
             wireframe: true,
         });
 
-        const sphere = new THREE.Mesh(geometry, material);
+        const sphere = new THREE.Mesh(_sharedHealGeo, material);
 
         sphere.position.set(0, 1.5, 0);
 
@@ -61,11 +62,10 @@ export default class HealSpell extends Spell {
             sphere.scale.set(scale, scale, scale);
             material.opacity = opacity;
 
-            if (opacity > 0) {
+            if (opacity > 0 && player.mesh) {
                 requestAnimationFrame(animateHeal);
             } else {
-                player.mesh.remove(sphere);
-                geometry.dispose();
+                if (player.mesh) player.mesh.remove(sphere);
                 material.dispose();
             }
         };

@@ -137,9 +137,9 @@ export class DialogueBox {
         this.camera = new THREE.PerspectiveCamera(45, 400 / 500, 0.1, 100);
         this.camera.position.set(0, 1.0, 9);
 
-        this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
         this.renderer.setSize(400, 500);
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
         this.speakerContainer.appendChild(this.renderer.domElement);
 
         ModelLoader.load(modelPath, (gltf) => {

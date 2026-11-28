@@ -6,6 +6,37 @@ const _currentQuat = new THREE.Quaternion();
 const _targetQuat = new THREE.Quaternion();
 const _sharedEnemyMaterialCache = new Map();
 const _sharedSpawnZoneGeoCache = new Map();
+const _layoutIndexCache = new WeakMap();
+
+function getLayoutIndex(keyboardLayout) {
+    if (!keyboardLayout) return null;
+    let cached = _layoutIndexCache.get(keyboardLayout);
+    if (!cached || cached.length !== keyboardLayout.length) {
+        const byKey = new Map();
+        const byPos = new Map();
+        for (let i = 0; i < keyboardLayout.length; i++) {
+            const k = keyboardLayout[i];
+            if (k.key) byKey.set(k.key, k);
+            if (k.rawPosition) {
+                byPos.set(`${Math.round(k.rawPosition.x * 10)}:${Math.round(k.rawPosition.y * 10)}`, k);
+            }
+        }
+        cached = { length: keyboardLayout.length, byKey, byPos };
+        _layoutIndexCache.set(keyboardLayout, cached);
+    }
+    return cached;
+}
+
+function findKeyInLayout(keyboardLayout, keyName) {
+    const idx = getLayoutIndex(keyboardLayout);
+    return idx && keyName ? idx.byKey.get(keyName) : null;
+}
+
+function findPosInLayout(keyboardLayout, pos) {
+    const idx = getLayoutIndex(keyboardLayout);
+    if (!idx || !pos) return null;
+    return idx.byPos.get(`${Math.round(pos.x * 10)}:${Math.round(pos.y * 10)}`) || null;
+}
 
 function getSharedEnemyMaterial(color, isSkinned) {
     const key = `${color}:${isSkinned ? 1 : 0}`;
@@ -77,7 +108,6 @@ export class EnemyRenderer3D {
             this.model.traverse((child) => {
                 if (child.isMesh || child.isSkinnedMesh) {
                     child.material = getSharedEnemyMaterial(this.color, child.isSkinnedMesh);
-                    child.castShadow = true;
                 }
             });
 
@@ -129,7 +159,7 @@ export class EnemyRenderer3D {
      * @param {any} keyboardLayout - The keyboardLayout.
      */
     renderWormSpawn(movementState, keyboardLayout) {
-        const currentKey = keyboardLayout ? keyboardLayout.find(k => k.key === movementState.actualKey) : null;
+        const currentKey = findKeyInLayout(keyboardLayout, movementState.actualKey);
         
         if (this.spawnZoneMesh && currentKey && currentKey.mesh) {
             const height = this.getTileSurfaceHeight(currentKey);
@@ -163,7 +193,7 @@ export class EnemyRenderer3D {
         const currentX = movementState.spawnSource.x + (movementState.position.x - movementState.spawnSource.x) * movementState.spawnProgress;
         const currentY = movementState.spawnSource.y + (movementState.position.y - movementState.spawnSource.y) * movementState.spawnProgress;
         
-        const currentKey = keyboardLayout ? keyboardLayout.find(k => k.key === movementState.actualKey) : null;
+        const currentKey = findKeyInLayout(keyboardLayout, movementState.actualKey);
         const targetHeight = this.getTileSurfaceHeight(currentKey);
         const maxJumpHeight = Math.min(6.0, 2.0 + movementState.spawnDistance * 0.25);
         
@@ -184,7 +214,7 @@ export class EnemyRenderer3D {
         this.mesh.position.set(movementState.position.x * this.spacing, 0, movementState.position.y * this.spacing);
         
         if (this.model) {
-            const currentKey = keyboardLayout ? keyboardLayout.find(k => k.key === movementState.actualKey) : null;
+            const currentKey = findKeyInLayout(keyboardLayout, movementState.actualKey);
             this.model.position.y = this.getTileSurfaceHeight(currentKey);
             this.model.rotation.x = 0;
             this.model.scale.set(1.3 * this.baseScale, 1.3 * this.baseScale, 1.3 * this.baseScale);
@@ -204,8 +234,8 @@ export class EnemyRenderer3D {
         this.mesh.position.set(movementState.position.x * this.spacing, 0, movementState.position.y * this.spacing);
 
         if (movementState.isJumping && this.model) {
-            const startKey = keyboardLayout ? keyboardLayout.find(k => Math.abs(k.rawPosition.x - movementState.startJumpPos.x) < 0.1 && Math.abs(k.rawPosition.y - movementState.startJumpPos.y) < 0.1) : null;
-            const endKey = keyboardLayout ? keyboardLayout.find(k => Math.abs(k.rawPosition.x - movementState.targetedPosition.x) < 0.1 && Math.abs(k.rawPosition.y - movementState.targetedPosition.y) < 0.1) : null;
+            const startKey = findPosInLayout(keyboardLayout, movementState.startJumpPos);
+            const endKey = findPosInLayout(keyboardLayout, movementState.targetedPosition);
             
             const startHeight = this.getTileSurfaceHeight(startKey);
             const endHeight = this.getTileSurfaceHeight(endKey);
@@ -216,7 +246,7 @@ export class EnemyRenderer3D {
             const stretchFactor = 0.3 * Math.sin(progression * Math.PI) * this.baseScale;
             this.model.scale.set(1.3 * this.baseScale - stretchFactor * 0.5, 1.3 * this.baseScale + stretchFactor, 1.3 * this.baseScale - stretchFactor * 0.5);
         } else if (!movementState.isJumping && this.model) {
-            const currentKey = keyboardLayout ? keyboardLayout.find(k => k.key === movementState.actualKey) : null;
+            const currentKey = findKeyInLayout(keyboardLayout, movementState.actualKey);
             this.model.position.y = this.getTileSurfaceHeight(currentKey);
             this.model.scale.set(1.3 * this.baseScale, 1.3 * this.baseScale, 1.3 * this.baseScale);
         }
@@ -244,7 +274,9 @@ export class EnemyRenderer3D {
      * @param {any} keyObj - The keyObj.
      */
     getTileSurfaceHeight(keyObj) {
-        if (!keyObj || !keyObj.mesh) return 0.225;
+        if (!keyObj) return 0.225;
+        if (keyObj.surfaceHeight !== undefined) return keyObj.surfaceHeight + 0.48 * this.baseScale;
+        if (!keyObj.mesh) return 0.225;
         if (keyObj.isGround === undefined) return 2.0 + (keyObj.baseY || 0);
 
         const targetMesh = keyObj.isGround ? keyObj.mesh.children[0] : keyObj.mesh.children[1];

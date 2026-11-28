@@ -36,22 +36,21 @@ export class DungeonDecor {
 
         const torchLights = [];
         const lightsConfig = [
-            { x: -16, z: -18 },
-            { x: 16, z: -21 },
-            { x: 48, z: -18 },
-            { x: -16, z: 24 },
-            { x: 16, z: 27 },
-            { x: 48, z: 24 }
+            { x: -10, z: 4 },
+            { x: 42, z: 4 }
         ];
 
         lightsConfig.forEach(cfg => {
-            const light = new THREE.PointLight(0xff7700, 320.0, 160, 1.4);
-            light.position.set(cfg.x, 7.8, cfg.z);
+            const light = new THREE.PointLight(0xff7700, 380.0, 180, 1.3);
+            light.position.set(cfg.x, 9.0, cfg.z);
             decorGroup.add(light);
             torchLights.push(light);
         });
 
-        const ambientLight = new THREE.AmbientLight(0x282030, 2.5);
+        const hemiLight = new THREE.HemisphereLight(0xff8833, 0x201828, 1.3);
+        decorGroup.add(hemiLight);
+
+        const ambientLight = new THREE.AmbientLight(0x282030, 2.0);
         decorGroup.add(ambientLight);
 
         let time = 0;

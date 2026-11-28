@@ -1,5 +1,9 @@
 import * as THREE from "three";
 
+const _tmpTargetPos = new THREE.Vector3();
+const _tmpLookTarget = new THREE.Vector3();
+const _tmpPlayerPos = new THREE.Vector3();
+
 export class DuelSpell {
     constructor(id, attackerId, targetId, spellType, requiredLength, speedMultiplier, defenseWord, startPos, targetPos, fireballGltf, scene) {
         this.id = id;
@@ -146,17 +150,18 @@ export class DuelSpell {
             this.trail.geometry.attributes.position.needsUpdate = true;
         }
 
-        const targetPos = new THREE.Vector3();
-        targetModel.mesh.getWorldPosition(targetPos);
-        targetPos.y += 1.0;
+        _tmpTargetPos.set(0, 0, 0);
+        targetModel.mesh.getWorldPosition(_tmpTargetPos);
+        _tmpTargetPos.y += 1.0;
 
         if (this.isHoming) {
-            this.direction.subVectors(targetPos, this.mesh.position).normalize();
+            this.direction.subVectors(_tmpTargetPos, this.mesh.position).normalize();
             this.mesh.position.addScaledVector(this.direction, currentSpeed);
-            this.visualGroup.lookAt(targetPos);
+            this.visualGroup.lookAt(_tmpTargetPos);
         } else {
             this.mesh.position.addScaledVector(this.direction, currentSpeed);
-            this.visualGroup.lookAt(this.mesh.position.clone().add(this.direction));
+            _tmpLookTarget.copy(this.mesh.position).add(this.direction);
+            this.visualGroup.lookAt(_tmpLookTarget);
         }
 
         if (Math.abs(this.mesh.position.z) > 18.0) {
@@ -164,7 +169,7 @@ export class DuelSpell {
             return;
         }
 
-        const dist = this.mesh.position.distanceTo(targetPos);
+        const dist = this.mesh.position.distanceTo(_tmpTargetPos);
         if (dist < 1.0) {
             this.onHit(targetModel);
         }
@@ -184,6 +189,23 @@ export class DuelSpell {
     destroy() {
         this.isDestroyed = true;
         this.scene.remove(this.mesh);
+        if (this.trail) {
+            this.trail.geometry?.dispose();
+            this.trail.material?.dispose();
+            this.trail = null;
+        }
+        if (this.textSprite) {
+            this.textSprite.material?.map?.dispose();
+            this.textSprite.material?.dispose();
+            this.textSprite = null;
+        }
+        this.visualGroup?.traverse((child) => {
+            if (child.isMesh) {
+                child.geometry?.dispose();
+                if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+                else child.material?.dispose();
+            }
+        });
     }
 }
 
@@ -412,17 +434,17 @@ export class SlowZone {
             return;
         }
 
-        const playerPos = new THREE.Vector3();
-        this.player.mesh.getWorldPosition(playerPos);
+        this.player.mesh.getWorldPosition(_tmpPlayerPos);
 
-        enemyProjectiles.forEach(p => {
+        for (let i = 0; i < enemyProjectiles.length; i++) {
+            const p = enemyProjectiles[i];
             if (p.attackerId !== this.player.id && !p.isDestroyed) {
-                const dist = p.mesh.position.distanceTo(playerPos);
+                const dist = p.mesh.position.distanceTo(_tmpPlayerPos);
                 if (dist <= this.radius) {
                     p.slowFactor = 0.33;
                 }
             }
-        });
+        }
     }
 
     /**
@@ -433,5 +455,7 @@ export class SlowZone {
         if (this.mesh && this.mesh.parent) {
             this.mesh.parent.remove(this.mesh);
         }
+        this.mesh?.geometry?.dispose();
+        this.mesh?.material?.dispose();
     }
 }

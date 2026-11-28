@@ -73,7 +73,12 @@ export class DuelDecorBuilder {
         });
         disposables.push(wallGeo, wallMat);
 
-        const flameLights = [];
+        const orbGeo = new THREE.SphereGeometry(0.4, 12, 10);
+        const orbMat = new THREE.MeshBasicMaterial({ color: 0x00ffff });
+        disposables.push(orbGeo, orbMat);
+
+        const hemiLight = new THREE.HemisphereLight(0x4488cc, 0x0a1020, 0.9);
+        decorGroup.add(hemiLight);
 
         for (let i = 0; i < 8; i++) {
             const angle = (i / 8) * Math.PI * 2;
@@ -87,17 +92,9 @@ export class DuelDecorBuilder {
             );
             decorGroup.add(column);
 
-            const orbGeo = new THREE.SphereGeometry(0.4, 16, 16);
-            const orbMat = new THREE.MeshBasicMaterial({ color: 0x00ffff });
-            disposables.push(orbGeo, orbMat);
             const orb = new THREE.Mesh(orbGeo, orbMat);
             orb.position.y = 5.7;
             column.add(orb);
-
-            const orbLight = new THREE.PointLight(0x00ffff, 2.5, 20, 1.5);
-            orbLight.position.y = 5.7;
-            column.add(orbLight);
-            flameLights.push(orbLight);
         }
 
         for (let i = 0; i < 8; i++) {
@@ -223,10 +220,6 @@ export class DuelDecorBuilder {
                 }
             }
             particleGeo.attributes.position.needsUpdate = true;
-
-            flameLights.forEach((light, index) => {
-                light.intensity = 2.0 + Math.sin(time * 5 + index) * 0.8 + Math.random() * 0.3;
-            });
 
             localLight.intensity = 3.0 + Math.sin(time * 4) * 0.8 + Math.random() * 0.2;
             remoteLight.intensity = 3.0 + Math.cos(time * 3) * 0.8 + Math.random() * 0.2;

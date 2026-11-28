@@ -23,10 +23,10 @@ export class DoorEvent extends WorldEvent {
         this.enterPromptOverlay = null;
         this.uiOverlay = null;
         this.errorTimeout = null;
-        this.errorTimeout = null;
         this.leftDoorPivot = null;
         this.rightDoorPivot = null;
         this.doorTileId = null;
+        this._transitionTimers = [];
     }
 
     /**
@@ -77,15 +77,15 @@ export class DoorEvent extends WorldEvent {
             bumpScale: 0.1
         });
 
-        const pillarGeo = new THREE.CylinderGeometry(0.8, 0.8, 12, 16);
-        const baseGeo = new THREE.CylinderGeometry(1.2, 1.2, 1.5, 16);
+        const pillarGeo = new THREE.CylinderGeometry(0.75, 0.75, 11.4, 16);
+        const baseGeo = new THREE.CylinderGeometry(1.1, 1.1, 1.4, 16);
         
         const createPillar = (xPos) => {
             const group = new THREE.Group();
             const shaft = new THREE.Mesh(pillarGeo, pillarMat);
-            shaft.position.y = 6;
+            shaft.position.y = 6.0;
             const base = new THREE.Mesh(baseGeo, pillarMat);
-            base.position.y = 0.75;
+            base.position.y = 0.7;
             const capital = new THREE.Mesh(baseGeo, pillarMat);
             capital.position.y = 11.25;
             
@@ -94,12 +94,12 @@ export class DoorEvent extends WorldEvent {
             return group;
         };
 
-        const leftPillar = createPillar(-3.5);
-        const rightPillar = createPillar(3.5);
+        const leftPillar = createPillar(-3.9);
+        const rightPillar = createPillar(3.9);
 
-        const archGeo = new THREE.BoxGeometry(9.5, 2.5, 2.5);
+        const archGeo = new THREE.BoxGeometry(10.2, 2.4, 2.4);
         const arch = new THREE.Mesh(archGeo, pillarMat);
-        arch.position.set(0, 13.25, 0);
+        arch.position.set(0, 13.1, 0.15);
         const textureLoader = new THREE.TextureLoader();
         let leftDoorTexture;
         const doorTexture = textureLoader.load('/asset/game_assets/textures/door.webp', () => {
@@ -129,12 +129,13 @@ export class DoorEvent extends WorldEvent {
         const doorMaterialsLeft = [doorMat, doorMat, doorMat, doorMat, leftDoorMat, doorMat];
         const doorMaterialsRight = [doorMat, doorMat, doorMat, doorMat, doorMat, leftDoorMat];
 
-        const doorGeo = new THREE.BoxGeometry(2.7, 12, 0.4);
+        // Keep door panel inset inside non-overlapping frame bars so ends/corners never z-fight
+        const doorGeo = new THREE.BoxGeometry(2.58, 11.7, 0.36);
         
         const createDoorFrame = () => {
             const frameGroup = new THREE.Group();
-            const vFrameGeo = new THREE.BoxGeometry(0.3, 12.2, 0.6);
-            const hFrameGeo = new THREE.BoxGeometry(2.7, 0.3, 0.6);
+            const vFrameGeo = new THREE.BoxGeometry(0.28, 12.2, 0.56);
+            const hFrameGeo = new THREE.BoxGeometry(2.12, 0.28, 0.50);
             
             const leftF = new THREE.Mesh(vFrameGeo, metalMat);
             leftF.position.set(-1.2, 0, 0);
@@ -150,19 +151,19 @@ export class DoorEvent extends WorldEvent {
         };
 
         const leftDoorPivot = new THREE.Group();
-        leftDoorPivot.position.set(-2.7, 6, 0);
+        leftDoorPivot.position.set(-2.72, 6, 0);
         const leftDoorMesh = new THREE.Mesh(doorGeo, doorMaterialsLeft);
-        leftDoorMesh.position.set(1.35, 0, 0);
+        leftDoorMesh.position.set(1.34, 0, 0);
         const leftFrame = createDoorFrame();
-        leftFrame.position.set(1.35, 0, 0);
+        leftFrame.position.set(1.34, 0, 0);
         leftDoorPivot.add(leftDoorMesh, leftFrame);
 
         const rightDoorPivot = new THREE.Group();
-        rightDoorPivot.position.set(2.7, 6, 0);
+        rightDoorPivot.position.set(2.72, 6, 0);
         const rightDoorMesh = new THREE.Mesh(doorGeo, doorMaterialsRight);
-        rightDoorMesh.position.set(-1.35, 0, 0);
+        rightDoorMesh.position.set(-1.34, 0, 0);
         const rightFrame = createDoorFrame();
-        rightFrame.position.set(-1.35, 0, 0);
+        rightFrame.position.set(-1.34, 0, 0);
         rightDoorPivot.add(rightDoorMesh, rightFrame);
 
         this.leftDoorPivot = leftDoorPivot;
@@ -251,7 +252,7 @@ export class DoorEvent extends WorldEvent {
         wallMesh.add(wallLine);
         doorGroup.add(wallMesh);
 
-        const tunnelGeo = new THREE.BoxGeometry(5.4, 15.0, 20, 3, 3, 3);
+        const tunnelGeo = new THREE.BoxGeometry(5.6, 15.0, 18, 3, 3, 3);
         const tunnelPos = tunnelGeo.attributes.position;
         for (let i = 0; i < tunnelPos.count; i++) {
             let x = tunnelPos.getX(i);
@@ -281,10 +282,10 @@ export class DoorEvent extends WorldEvent {
         tunnelMesh.add(tunnelLine);
         doorGroup.add(tunnelMesh);
 
-        const backdropGeo = new THREE.PlaneGeometry(10, 20);
+        const backdropGeo = new THREE.PlaneGeometry(12, 20);
         const backdropMat = new THREE.MeshBasicMaterial({ color: 0x020205 });
         const backdrop = new THREE.Mesh(backdropGeo, backdropMat);
-        backdrop.position.set(0, 6.5, -19.5);
+        backdrop.position.set(0, 6.5, -20.5);
         doorGroup.add(backdrop);
 
         doorGroup.add(leftPillar);
@@ -421,37 +422,44 @@ export class DoorEvent extends WorldEvent {
                         if (keyElement) keyElement.classList.add("active");
                     }
                     
-                    setTimeout(() => {
+                    this._transitionTimers.push(setTimeout(() => {
                         this.hideEnterPrompt(worldPhase);
-                        
-                        worldPhase.player.move({
-                            x: doorTile.rawPosition.x*2,
-                            y: doorTile.rawPosition.y*2
-                        });
-                        worldPhase.player.movementDuration = 480;
-                        
-                        worldPhase.player.facingDirection = { x: 0, y: -1 };
-                        if (worldPhase.player.mesh) {
-                            worldPhase.player.mesh.rotation.set(0, Math.PI, 0);
+
+                        const hopCount = 4;
+                        const hopDelayMs = 280;
+                        const startX = worldPhase.player.x;
+                        const startY = worldPhase.player.y;
+                        const baseOffsetY = worldPhase.player.offsetY;
+
+                        for (let hop = 1; hop <= hopCount; hop++) {
+                            this._transitionTimers.push(setTimeout(() => {
+                                if (!worldPhase.player) return;
+                                worldPhase.player.move({
+                                    x: startX + hop * 0.5,
+                                    y: startY - hop * 1.0,
+                                    offsetY: baseOffsetY,
+                                });
+                                worldPhase.player.movementDuration = 15;
+                            }, (hop - 1) * hopDelayMs));
                         }
-                        
+
                         const overlay = document.createElement("div");
                         overlay.classList.add("phase-transition-overlay");
                         document.body.appendChild(overlay);
 
-                        setTimeout(() => {
+                        this._transitionTimers.push(setTimeout(() => {
                             overlay.classList.add("active");
-                        }, 150); 
-                        
-                        setTimeout(async () => {
+                        }, 350));
+
+                        this._transitionTimers.push(setTimeout(async () => {
                             await worldPhase.gameEngine.nextLevel();
-                            
+
                             overlay.classList.remove("active");
                             setTimeout(() => {
                                 overlay.remove();
                             }, 1000);
-                        }, 1400);
-                    }, 150);
+                        }, hopCount * hopDelayMs + 350));
+                    }, 150));
                     
                     return true;
                 }
@@ -474,6 +482,10 @@ export class DoorEvent extends WorldEvent {
             this.enterPromptOverlay = null;
         }
         if (this.errorTimeout) clearTimeout(this.errorTimeout);
+        for (const t of this._transitionTimers) {
+            clearTimeout(t);
+        }
+        this._transitionTimers = [];
     }
 
     /**

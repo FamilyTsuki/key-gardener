@@ -167,16 +167,24 @@ export class DuelRenderer {
      */
     draw(localPlayer, remotePlayer) {
         if (this.localKeyboard && localPlayer) {
-            this.localKeyboard.keyboardLayout.forEach((tile) => {
-                tile.isPressed = (localPlayer.targetPosition.x === tile.rawPosition.x && localPlayer.targetPosition.y === tile.rawPosition.y);
-            });
+            const layout = this.localKeyboard.keyboardLayout;
+            const target = localPlayer.targetPosition;
+            for (let i = 0; i < layout.length; i++) {
+                const tile = layout[i];
+                if (tile.isGround) continue;
+                tile.isPressed = !!(target && target.x === tile.rawPosition.x && target.y === tile.rawPosition.y);
+            }
             this.localKeyboard.update();
         }
 
         if (this.remoteKeyboard && remotePlayer) {
-            this.remoteKeyboard.keyboardLayout.forEach((tile) => {
-                tile.isPressed = (remotePlayer.targetPosition.x === tile.rawPosition.x && remotePlayer.targetPosition.y === tile.rawPosition.y);
-            });
+            const layout = this.remoteKeyboard.keyboardLayout;
+            const target = remotePlayer.targetPosition;
+            for (let i = 0; i < layout.length; i++) {
+                const tile = layout[i];
+                if (tile.isGround) continue;
+                tile.isPressed = !!(target && target.x === tile.rawPosition.x && target.y === tile.rawPosition.y);
+            }
             this.remoteKeyboard.update();
         }
     }

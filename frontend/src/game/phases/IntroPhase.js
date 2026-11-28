@@ -1,9 +1,10 @@
 import { el } from "../../core/utils/DOMBuilder.js";
 import { GamePhase } from "./GamePhase.js";
 import { WorldPhase } from "./WorldPhase.js";
-import { AmbientBackground, GlitchEffect } from "../utilities/IntroVisuals.js";
+import { AmbientBackground, GlitchEffect, createRiftElement } from "../utilities/IntroVisuals.js";
 import { LanguageManager } from "../../core/utils/LanguageManager.js";
 import { AudioManager } from "../managers/AudioManager.js";
+import { SettingsManager } from "../../core/utils/SettingsManager.js";
 
 /**
  * Represents the introductory cinematic phase of the game.
@@ -41,6 +42,8 @@ export class IntroPhase extends GamePhase {
         this.typewriterInterval = null;
         this.idleTimeout = null;
         this.isIdleDialogueActive = false;
+        this.hasExited = false;
+        this.skipButton = null;
     }
 
     /**
@@ -53,7 +56,6 @@ export class IntroPhase extends GamePhase {
         AudioManager.preloadSound("/asset/game_assets/sounds/rift.wav");
         AudioManager.preloadSound("/asset/game_assets/sounds/rift-clic.wav");
         AudioManager.preloadSound("/asset/game_assets/sounds/pull.wav");
-        AudioManager.preloadSound("/asset/game_assets/sounds/glitch.wav");
 
         this.createCinematicDOM();
         this.ambientBackground = new AmbientBackground(this.container);
@@ -146,15 +148,23 @@ export class IntroPhase extends GamePhase {
             oncontextmenu: (e) => e.preventDefault()
         });
 
-        this.rift = el("img", {
-            className: "cinematic-rift ",
-            src: "/asset/game_assets/textures/shift.webp",
-            alt: "rift",
-            draggable: "false"
-        });
+        this.rift = createRiftElement();
 
         this.container = el("div", { className: "intro-cinematic-container" }, this.video, this.rift);
         this.createDialogueDOM();
+
+        this.skipButton = el(
+            "button",
+            {
+                type: "button",
+                className: "intro-skip-btn",
+                "aria-label": LanguageManager.t("engine.introSkip"),
+                onclick: () => this.skipIntro()
+            },
+            LanguageManager.t("engine.introSkip"),
+            el("kbd", {}, "Esc")
+        );
+        this.container.appendChild(this.skipButton);
         document.body.appendChild(this.container);
     }
 
@@ -204,26 +214,23 @@ export class IntroPhase extends GamePhase {
      * Triggers the glitch effects on the video and container.
      */
     triggerGlitches() {
-        this.glitchSoundNode = AudioManager.playSFX("/asset/game_assets/sounds/glitch.wav", "environment", 1.0);
         if (this.video) {
             this.video.classList.add("glitching");
-            
+
             if (this.audioInterval) {
                 clearInterval(this.audioInterval);
                 this.audioInterval = null;
             }
-            
-            this.audioGlitchInterval = setInterval(() => {
-                if (this.video && !this.video.paused) {
-                    this.video.volume = 0.6 + Math.random() * 0.4;
-                    this.video.playbackRate = 0.8 + Math.random() * 0.4;
-                    if (Math.random() > 0.85) {
-                        this.video.currentTime = Math.max(0, this.video.currentTime - Math.random() * 0.05);
-                    }
-                }
-            }, 120);
         }
-        this.glitchEffect = new GlitchEffect(this.container);
+        // Corrupts the real video picture; also drives freezes/skips, which cut and resume the audio
+        this.glitchEffect = new GlitchEffect(
+            this.container,
+            this.video,
+            IntroPhase.RIFT_OPENING_DELAY_MS - IntroPhase.GLITCH_DELAY_MS,
+            AudioManager.audioContext
+                ? { context: AudioManager.audioContext, volume: SettingsManager.getVolume("environment") }
+                : null
+        );
         this.glitchEffect.start();
     }
 
@@ -235,9 +242,23 @@ export class IntroPhase extends GamePhase {
             clearInterval(this.audioGlitchInterval);
             this.audioGlitchInterval = null;
         }
+        // The stream is dead: stop the corruption overlay so only the frozen picture remains
+        if (this.glitchEffect) {
+            this.glitchEffect.destroy();
+            this.glitchEffect = null;
+        }
         if (this.rift) {
             this.rift.classList.add("visible");
             AudioManager.playSFX("/asset/game_assets/sounds/rift.wav", "environment", 1.0);
+        }
+        if (this.container) {
+            const flash = el("div", { className: "rift-flash" });
+            flash.addEventListener("animationend", () => flash.remove(), { once: true });
+            this.container.appendChild(flash);
+            this.container.classList.add("rift-burst");
+            this.timeouts.push(setTimeout(() => {
+                if (this.container) this.container.classList.remove("rift-burst");
+            }, 600));
         }
         if (this.video) {
             this.video.pause();
@@ -411,8 +432,42 @@ export class IntroPhase extends GamePhase {
         }, 300));
 
         this.timeouts.push(setTimeout(() => {
-            this.gameEngine.loadLevel(this.gameEngine.currentLevel || 1);
+            this.exitToGame();
         }, IntroPhase.RIFT_TRANSITION_DELAY_MS));
+    }
+
+    /**
+     * Skips the whole intro (prologue, cinematic, dialogue or the post-rift wait).
+     */
+    skipIntro() {
+        if (this.hasExited || !this.container) return;
+
+        // Stop everything still scheduled or playing, then fade out quickly
+        this.timeouts.forEach((id) => clearTimeout(id));
+        this.timeouts = [];
+        [this.dialogueTimeout, this.idleTimeout].forEach((id) => id && clearTimeout(id));
+        [this.typewriterInterval, this.audioInterval, this.audioGlitchInterval].forEach((id) => id && clearInterval(id));
+        this.dialogueTimeout = this.idleTimeout = null;
+        this.typewriterInterval = this.audioInterval = this.audioGlitchInterval = null;
+        if (this.glitchEffect) {
+            this.glitchEffect.destroy();
+            this.glitchEffect = null;
+        }
+        if (this.video) this.video.pause();
+        if (this.dialogueContainer) this.dialogueContainer.classList.remove("visible");
+        if (this.rift) this.rift.classList.remove("clickable");
+
+        this.container.classList.add("skipping");
+        this.timeouts.push(setTimeout(() => this.exitToGame(), 450));
+    }
+
+    /**
+     * Leaves the intro and loads the first level (only once).
+     */
+    exitToGame() {
+        if (this.hasExited) return;
+        this.hasExited = true;
+        this.gameEngine.loadLevel(this.gameEngine.currentLevel || 1);
     }
 
     /**
@@ -431,6 +486,11 @@ export class IntroPhase extends GamePhase {
      * @param {any} _event - The _event.
      */
     handleKeyDown(_event) {
+        if (_event.code === "Escape") {
+            _event.preventDefault();
+            this.skipIntro();
+            return;
+        }
         if (
             this.dialogueContainer &&
             this.dialogueContainer.classList.contains("visible")

@@ -53,7 +53,7 @@ export class StyxDecor {
             raft.add(log);
         }
 
-        const waterGeo = new THREE.PlaneGeometry(200, 200, 50, 50); 
+        const waterGeo = new THREE.PlaneGeometry(200, 200, 24, 24);
         const positionAttribute = waterGeo.attributes.position;
         const originalZ = new Float32Array(positionAttribute.count);
         for (let i = 0; i < positionAttribute.count; i++) {
@@ -144,17 +144,25 @@ export class StyxDecor {
             waterNorm.offset.y += 0.01 * deltaTime;
             
             const posAttr = waterGeo.attributes.position;
+            const normAttr = waterGeo.attributes.normal;
+            const t1 = time * 2.0;
+            const t2 = time * 1.5;
             for (let i = 0; i < posAttr.count; i++) {
                 const x = posAttr.getX(i);
                 const y = posAttr.getY(i);
-                
-                const wave1 = Math.sin(x * 0.1 - time * 2.0) * 0.4;
-                const wave2 = Math.sin(y * 0.2 + time * 1.5) * 0.15;
-                
-                posAttr.setZ(i, originalZ[i] + wave1 + wave2);
+                const px = x * 0.1 - t1;
+                const py = y * 0.2 + t2;
+
+                posAttr.setZ(i, originalZ[i] + Math.sin(px) * 0.4 + Math.sin(py) * 0.15);
+
+                // Analytic surface normal avoids full-mesh computeVertexNormals() per frame
+                const nx = -0.04 * Math.cos(px);
+                const ny = -0.03 * Math.cos(py);
+                const invLen = 1 / Math.hypot(nx, ny, 1);
+                normAttr.setXYZ(i, nx * invLen, ny * invLen, invLen);
             }
             posAttr.needsUpdate = true;
-            waterGeo.computeVertexNormals(); 
+            normAttr.needsUpdate = true;
             
             const raftX = 16;
             const raftY = 3.2;

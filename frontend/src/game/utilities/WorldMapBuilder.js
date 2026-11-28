@@ -6,6 +6,7 @@ import { applyTriplanarMapping } from './TextureUtils.js';
  */
 export class WorldMapBuilder {
     static _sharedGeos = null;
+    static _letterTextureCache = new Map();
 
     static _getHexGeometries() {
         if (!this._sharedGeos) {
@@ -30,30 +31,36 @@ export class WorldMapBuilder {
      */
     static createLetterTexture(letter, stoneImage) {
         if (!letter) return null;
+        const cacheKey = `${letter}:${stoneImage ? "stone" : "flat"}`;
+        const cached = this._letterTextureCache.get(cacheKey);
+        if (cached) return cached;
+
         const canvas = document.createElement("canvas");
-        canvas.width = 512;
-        canvas.height = 512;
+        canvas.width = 256;
+        canvas.height = 256;
         const ctx = canvas.getContext("2d");
 
         if (stoneImage) {
-            ctx.drawImage(stoneImage, 0, 0, 512, 512);
+            ctx.drawImage(stoneImage, 0, 0, 256, 256);
         } else {
             ctx.fillStyle = "#667578";
-            ctx.fillRect(0, 0, 512, 512);
+            ctx.fillRect(0, 0, 256, 256);
         }
 
         ctx.fillStyle = "#000000ff";
-        ctx.font = "bold 240px Arial";
+        ctx.font = "bold 120px Arial";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.translate(256, 256);
+        ctx.translate(128, 128);
         ctx.rotate(-Math.PI / 2);
         ctx.fillText(letter, 0, 0);
 
         const texture = new THREE.CanvasTexture(canvas);
         texture.minFilter = THREE.LinearMipmapLinearFilter;
         texture.magFilter = THREE.LinearFilter;
-        texture.anisotropy = 4;
+        texture.anisotropy = 2;
+        texture.userData.shared = true;
+        this._letterTextureCache.set(cacheKey, texture);
         return texture;
     }
 
@@ -110,8 +117,8 @@ export class WorldMapBuilder {
     static buildEnvironment(group, stoneTexture) {
         const environmentWidth = 50;
         const environmentLength = 500;
-        const widthSegments = 80;
-        const lengthSegments = 300;
+        const widthSegments = 48;
+        const lengthSegments = 160;
 
         const floorGeometry = new THREE.PlaneGeometry(
             environmentWidth,

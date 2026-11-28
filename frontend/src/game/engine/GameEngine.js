@@ -46,12 +46,19 @@ export class GameEngine {
             0.1,
             1000
         );
+        this.qualityProfile = PerformanceDetector.getGameQualityProfile();
+        this._targetDpr = Math.min(window.devicePixelRatio || 1, this.qualityProfile.maxDpr);
+        this._perfFrameCount = 0;
+        this._perfFrameAccum = 0;
+        this._perfDowngraded = false;
+
         this.renderer = new THREE.WebGLRenderer({
             canvas: this.canvas,
-            antialias: true,
+            antialias: this.qualityProfile.antialias,
             alpha: true,
+            powerPreference: "high-performance",
         });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.setPixelRatio(this._targetDpr);
         this.renderer.setSize(window.innerWidth, window.innerHeight);
         this.renderer.setClearColor(0x0a0c10, 1);
 
@@ -373,7 +380,9 @@ export class GameEngine {
         }
 
         if (this.renderer) {
-            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            const cap = this._perfDowngraded ? this.qualityProfile.minDpr : this.qualityProfile.maxDpr;
+            this._targetDpr = Math.min(window.devicePixelRatio || 1, cap);
+            this.renderer.setPixelRatio(this._targetDpr);
             this.renderer.setSize(width, height);
         }
 
@@ -548,11 +557,28 @@ export class GameEngine {
     loop(currentTime) {
         if (!this.isRunning) return;
 
-        let deltaTime = (currentTime - this.lastTime) / 1000;
+        const rawFrameMs = currentTime - this.lastTime;
+        let deltaTime = rawFrameMs / 1000;
         this.lastTime = currentTime;
 
         if (deltaTime > 0.1) {
             deltaTime = 0.1;
+        }
+
+        if (!this._perfDowngraded && !this.isPaused && rawFrameMs > 0 && rawFrameMs < 200) {
+            this._perfFrameAccum += rawFrameMs;
+            this._perfFrameCount++;
+            if (this._perfFrameCount >= 60) {
+                const avgFrameMs = this._perfFrameAccum / this._perfFrameCount;
+                this._perfFrameCount = 0;
+                this._perfFrameAccum = 0;
+                if (avgFrameMs > 24 && this._targetDpr > this.qualityProfile.minDpr && this.renderer) {
+                    this._perfDowngraded = true;
+                    this._targetDpr = this.qualityProfile.minDpr;
+                    this.renderer.setPixelRatio(this._targetDpr);
+                    this.renderer.setSize(window.innerWidth, window.innerHeight);
+                }
+            }
         }
 
         if (this.gamePhase) {

@@ -9,6 +9,25 @@ const KEYBOARD_SPACING = 3.2;
 const EMERGE_Y_OFFSET = -10;
 const CLAW_ABOVE_HEIGHT = 3.5;
 
+const _axisX = new THREE.Vector3(1, 0, 0);
+const _axisY = new THREE.Vector3(0, 1, 0);
+const _identityQuat = new THREE.Quaternion();
+const _splayInitialDir = new THREE.Vector3();
+const _splayTargetDir = new THREE.Vector3();
+const _splayDeltaQuat = new THREE.Quaternion();
+const _ikTipWorld = new THREE.Vector3();
+const _ikTipLocal = new THREE.Vector3();
+const _ikTargetLocal = new THREE.Vector3();
+const _ikLocalRot = new THREE.Quaternion();
+const _ikPitchRot = new THREE.Quaternion();
+const _ikEuler = new THREE.Euler();
+const _clawInitTip = new THREE.Vector3();
+const _clawTargetWorld = new THREE.Vector3();
+const _clawTargetAbove = new THREE.Vector3();
+const _clawShoulderWorld = new THREE.Vector3();
+const _clawDirWorld = new THREE.Vector3();
+const _clawWorldScale = new THREE.Vector3();
+
 export default class BugBoss extends Actor {
     constructor(name, hp, rawPosition, position, size, scene, fireballModel, level = 1) {
         super(name, hp, hp, rawPosition, position, size);
@@ -79,7 +98,6 @@ export default class BugBoss extends Actor {
                 if (child.isSkinnedMesh) matParams.skinning = true;
                 child.material = new THREE.MeshLambertMaterial(matParams);
                 child.material.needsUpdate = true;
-                child.castShadow = true;
                 if (child.isSkinnedMesh) {
                     child.frustumCulled = false;
                 }
@@ -199,11 +217,10 @@ export default class BugBoss extends Actor {
 
         const initialQuat = this.initialBoneQuaternions[`${prefix}${name}`];
         if (initialQuat) {
-            const initialDir = new THREE.Vector3(0, 1, 0).applyQuaternion(initialQuat).normalize();
+            _splayInitialDir.copy(_axisY).applyQuaternion(initialQuat).normalize();
             const targetDir = this.getLegTargetDirection(side, type);
-            const deltaQuat = new THREE.Quaternion().setFromUnitVectors(initialDir, targetDir);
-            const targetQuat = deltaQuat.multiply(initialQuat);
-            root.quaternion.slerpQuaternions(initialQuat, targetQuat, t);
+            _splayDeltaQuat.setFromUnitVectors(_splayInitialDir, targetDir).multiply(initialQuat);
+            root.quaternion.slerpQuaternions(initialQuat, _splayDeltaQuat, t);
         }
 
         const joints = [
@@ -220,7 +237,7 @@ export default class BugBoss extends Actor {
             const jointName = `${prefix}${name}${i}`;
             const initialJointQuat = this.initialBoneQuaternions[jointName];
             if (initialJointQuat) {
-                joint.quaternion.slerpQuaternions(initialJointQuat, new THREE.Quaternion(), t);
+                joint.quaternion.slerpQuaternions(initialJointQuat, _identityQuat, t);
             }
             const initialJointPos = this.initialBonePositions[jointName];
             if (initialJointPos) {
@@ -237,7 +254,7 @@ export default class BugBoss extends Actor {
     getLegTargetDirection(side, type) {
         const xSign = side === "left" ? 1 : -1;
         const zSign = type === "front" ? 0.2 : -0.4;
-        return new THREE.Vector3(xSign, 0.1, zSign).normalize();
+        return _splayTargetDir.set(xSign, 0.1, zSign).normalize();
     }
 
     /**
@@ -467,12 +484,6 @@ export default class BugBoss extends Actor {
      * @param {any} iterations - The iterations.
      */
     solveIK(bones, targetWorldPos, iterations = 8) {
-        const tipWorldPos = new THREE.Vector3();
-        const tipLocal = new THREE.Vector3();
-        const targetLocal = new THREE.Vector3();
-        const localRotation = new THREE.Quaternion();
-        const euler = new THREE.Euler();
-        
         const chain = [
             { bone: bones.joint1, isHinge: true },
             { bone: bones.joint0, isHinge: true },
@@ -480,40 +491,41 @@ export default class BugBoss extends Actor {
         ];
         
         for (let iter = 0; iter < iterations; iter++) {
-            for (const item of chain) {
+            for (let c = 0; c < chain.length; c++) {
+                const item = chain[c];
                 const bone = item.bone;
                 if (!bone) continue;
                 
-                bones.tip.getWorldPosition(tipWorldPos);
-                if (tipWorldPos.distanceTo(targetWorldPos) < 0.01) {
+                bones.tip.getWorldPosition(_ikTipWorld);
+                if (_ikTipWorld.distanceTo(targetWorldPos) < 0.01) {
                     break;
                 }
                 
-                tipLocal.copy(tipWorldPos);
-                bone.worldToLocal(tipLocal);
+                _ikTipLocal.copy(_ikTipWorld);
+                bone.worldToLocal(_ikTipLocal);
                 
-                targetLocal.copy(targetWorldPos);
-                bone.worldToLocal(targetLocal);
+                _ikTargetLocal.copy(targetWorldPos);
+                bone.worldToLocal(_ikTargetLocal);
                 
                 if (item.isHinge) {
-                    tipLocal.x = 0;
-                    targetLocal.x = 0;
-                    if (tipLocal.lengthSq() < 0.0001 || targetLocal.lengthSq() < 0.0001) {
+                    _ikTipLocal.x = 0;
+                    _ikTargetLocal.x = 0;
+                    if (_ikTipLocal.lengthSq() < 0.0001 || _ikTargetLocal.lengthSq() < 0.0001) {
                         continue;
                     }
                 }
                 
-                tipLocal.normalize();
-                targetLocal.normalize();
+                _ikTipLocal.normalize();
+                _ikTargetLocal.normalize();
                 
-                localRotation.setFromUnitVectors(tipLocal, targetLocal);
+                _ikLocalRot.setFromUnitVectors(_ikTipLocal, _ikTargetLocal);
                 
                 if (item.isHinge) {
-                    euler.setFromQuaternion(localRotation, 'XYZ');
-                    const pitchRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), euler.x);
-                    bone.quaternion.multiply(pitchRotation);
+                    _ikEuler.setFromQuaternion(_ikLocalRot, 'XYZ');
+                    _ikPitchRot.setFromAxisAngle(_axisX, _ikEuler.x);
+                    bone.quaternion.multiply(_ikPitchRot);
                 } else {
-                    bone.quaternion.multiply(localRotation);
+                    bone.quaternion.multiply(_ikLocalRot);
                 }
                 
                 bone.updateMatrixWorld(true);
@@ -543,38 +555,35 @@ export default class BugBoss extends Actor {
         this.applyClawTranslations(bones, transforms, 1.0);
         bones.root.updateMatrixWorld(true);
 
-        const initialTipWorldPos = new THREE.Vector3();
-        bones.tip.getWorldPosition(initialTipWorldPos);
+        bones.tip.getWorldPosition(_clawInitTip);
 
-        const targetWorldPos = new THREE.Vector3(
+        _clawTargetWorld.set(
             this.strikeTarget.x * KEYBOARD_SPACING,
             0,
             this.strikeTarget.y * KEYBOARD_SPACING
         );
-        const targetWorldPosAbove = new THREE.Vector3(
+        _clawTargetAbove.set(
             this.strikeTarget.x * KEYBOARD_SPACING,
             CLAW_ABOVE_HEIGHT,
             this.strikeTarget.y * KEYBOARD_SPACING
         );
 
-        const shoulderWorldPos = new THREE.Vector3();
-        bones.root.getWorldPosition(shoulderWorldPos);
+        bones.root.getWorldPosition(_clawShoulderWorld);
 
-        const dirWorld = new THREE.Vector3().subVectors(targetWorldPos, shoulderWorldPos);
+        _clawDirWorld.subVectors(_clawTargetWorld, _clawShoulderWorld);
 
         const initialLocalLength = transforms.joint0Pos.y + transforms.joint1Pos.y + transforms.tipPos.y;
-        const worldScale = new THREE.Vector3();
-        bones.root.getWorldScale(worldScale);
-        const legWorldScale = Math.abs(worldScale.y);
+        bones.root.getWorldScale(_clawWorldScale);
+        const legWorldScale = Math.abs(_clawWorldScale.y);
         const initialWorldLength = initialLocalLength * legWorldScale;
 
-        const targetStretch = Math.max(1.0, dirWorld.length() / initialWorldLength);
+        const targetStretch = Math.max(1.0, _clawDirWorld.length() / initialWorldLength);
 
         const { targetIK, stretch, isFinished } = this.calculateClawTargetAndStretch(
             elapsed,
-            initialTipWorldPos,
-            targetWorldPos,
-            targetWorldPosAbove,
+            _clawInitTip,
+            _clawTargetWorld,
+            _clawTargetAbove,
             targetStretch
         );
 

@@ -330,6 +330,7 @@ export const fr = {
        ENGINE SECTION
        ============================================================ */
     engine: {
+        introSkip: "Passer",
         introPrologue: "Ça a commencé comme une après-midi habituelle, à jouer à un super jeu vidéo...",
         introDialogue1: "...",
         introDialogue2: "Il y a quelqu'un ?",

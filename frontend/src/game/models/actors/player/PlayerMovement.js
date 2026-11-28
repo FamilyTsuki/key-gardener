@@ -231,7 +231,9 @@ export class PlayerMovement {
      * @param {any} keyObj - The keyObj.
      */
     getTileSurfaceHeight(keyObj) {
-        if (!keyObj || !keyObj.mesh) return 0.225;
+        if (!keyObj) return 0.225;
+        if (keyObj.surfaceHeight !== undefined) return keyObj.surfaceHeight + 0.05;
+        if (!keyObj.mesh) return 0.225;
         if (keyObj.isGround === undefined) return 2.0 + (keyObj.baseY || 0);
 
         const targetMesh = keyObj.isGround ? keyObj.mesh.children[0] : keyObj.mesh.children[1];
@@ -326,8 +328,19 @@ export class PlayerMovement {
      * @param {any} onRepelExecute - The onRepelExecute.
      */
     checkRepelWhenIdle(keyboardLayout, enemiesManager, onRepelExecute) {
-        if (this.isMoving || !keyboardLayout || !enemiesManager) return;
-        
+        if (this.isMoving || !keyboardLayout || !enemiesManager || enemiesManager.container.length === 0) return;
+
+        let hasBlockingWorm = false;
+        const enemyList = enemiesManager.container;
+        for (let i = 0; i < enemyList.length; i++) {
+            const e = enemyList[i];
+            if (!e.isDead && (e.type === "blocker_worm" || e.type === "hazard_worm") && e.isBlocking) {
+                hasBlockingWorm = true;
+                break;
+            }
+        }
+        if (!hasBlockingWorm) return;
+
         const currentKey = keyboardLayout.find(k => Math.abs(k.rawPosition.x - this.x) < 0.1 && Math.abs(k.rawPosition.y - this.y) < 0.1);
         if (!currentKey) return;
 

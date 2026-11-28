@@ -14,6 +14,24 @@ export class PerformanceDetector {
     }
 
     /**
+     * Returns an adaptive quality profile for the main 3D game renderer.
+     */
+    static getGameQualityProfile() {
+        const cores = navigator.hardwareConcurrency || 4;
+        const memory = navigator.deviceMemory ?? 8;
+        const isSmallViewport = typeof window !== "undefined" && window.innerWidth <= 768;
+        const isMobileUA = typeof navigator !== "undefined" && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+        const lowTier = isMobileUA || isSmallViewport || cores <= 4 || memory <= 4;
+
+        return {
+            tier: lowTier ? "adaptive-low" : "high",
+            maxDpr: lowTier ? 1 : 1.25,
+            minDpr: 0.85,
+            antialias: !lowTier,
+        };
+    }
+
+    /**
      * Returns an adaptive progressive quality profile for the homepage 3D cave.
      */
     static getCaveQualityProfile() {

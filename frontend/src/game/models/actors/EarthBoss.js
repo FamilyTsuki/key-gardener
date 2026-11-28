@@ -445,10 +445,11 @@ export default class EarthBoss extends Actor {
         this.hp -= nb;
 
         if (this.mesh && this.mesh.position) {
+            const p = this.mesh.position;
             window.dispatchEvent(
                 new CustomEvent("spawn_floating_text", {
                     detail: {
-                        position: this.mesh.position.clone().add(new THREE.Vector3(0, 3, 0)),
+                        position: { x: p.x, y: p.y + 3, z: p.z },
                         text: `-${Math.round(nb)}`,
                         type: "damage",
                     },

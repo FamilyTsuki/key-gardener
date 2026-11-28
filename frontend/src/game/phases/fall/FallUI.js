@@ -11,6 +11,8 @@ export class FallUI {
         const rightWord = (LanguageManager.t("game.fallRight")).toLowerCase();
         const centerWord = (LanguageManager.t("game.fallCenter")).toLowerCase();
         this.laneWords = [leftWord, rightWord, centerWord];
+        this._deepValueEl = null;
+        this._lastTruncDeep = null;
     }
 
     /**
@@ -28,6 +30,8 @@ export class FallUI {
         if (deepContainer && deepContainer.children[0]) {
             deepContainer.children[0].innerText = LanguageManager.t("game.fallDeep");
         }
+        this._deepValueEl = deepContainer && deepContainer.children[1] ? deepContainer.children[1] : null;
+        this._lastTruncDeep = null;
 
         const textElements = document.querySelectorAll(".glitch-text");
         textElements.forEach(el => {
@@ -97,14 +101,15 @@ export class FallUI {
      * @param {any} currentDeep - The currentDeep.
      */
     updateDeep(currentDeep) {
-        const deepContainer = document.getElementById("deep-container");
-        if (deepContainer && deepContainer.children[1]) {
-            deepContainer.children[1].innerHTML = Math.trunc(currentDeep);
+        const truncDeep = Math.trunc(currentDeep);
+        if (this._deepValueEl && this._lastTruncDeep !== truncDeep) {
+            this._lastTruncDeep = truncDeep;
+            this._deepValueEl.textContent = truncDeep;
         }
         
-        this.textScrambleInstances.forEach(instance => {
-            instance.updateIntensity(currentDeep);
-        });
+        for (let i = 0; i < this.textScrambleInstances.length; i++) {
+            this.textScrambleInstances[i].updateIntensity(currentDeep);
+        }
     }
 
     /**

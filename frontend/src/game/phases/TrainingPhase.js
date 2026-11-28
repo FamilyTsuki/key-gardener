@@ -206,9 +206,9 @@ export class TrainingPhase extends GamePhase {
         this.simonRoundStartTime = Date.now();
         
         const targetObj = this.keyboard?.find(this.simonTargetKey);
-        if (targetObj && targetObj.mesh && targetObj.mesh.children[1]) {
-            targetObj.tempSimonColor = targetObj.mesh.children[1].material.color.getHex();
-            targetObj.mesh.children[1].material.color.setHex(0xff0000); 
+        if (targetObj && !targetObj.isGround) {
+            targetObj.tempSimonColor = this.keyboard.getKeyColor(targetObj);
+            this.keyboard.setKeyColor(targetObj, 0xff0000, false);
         }
 
         this.ui.showExercise(this.simonTargetKey, "", `Réflexes ${this.exerciseIndex + 1} / ${this.simonTotalRounds}`);
@@ -309,7 +309,7 @@ export class TrainingPhase extends GamePhase {
         const rightPinky = isQwerty ? ["P"] : ["P", "M"];
 
         this.keyboard.keyboardLayout.forEach((keyObj) => {
-            if (keyObj.isGround || !keyObj.mesh) return;
+            if (keyObj.isGround) return;
 
             const keyChar = keyObj.key.toUpperCase();
             let color = 0x111111;
@@ -323,8 +323,8 @@ export class TrainingPhase extends GamePhase {
             else if (ringRight.includes(keyChar)) color = 0x8ae656;
             else if (rightPinky.includes(keyChar)) color = 0x56c2e6;
 
-            if (keyObj.mesh.children[1] && keyObj.mesh.children[1].material) {
-                keyObj.mesh.children[1].material.color.setHex(color);
+            if (this.keyboard) {
+                this.keyboard.setKeyColor(keyObj, color, true);
                 keyObj.defaultTrainingColor = color;
             }
         });
@@ -442,8 +442,8 @@ export class TrainingPhase extends GamePhase {
                     this.simonRoundTimes.push(Date.now() - this.simonRoundStartTime);
                     
                     const targetObj = this.keyboard?.find(this.simonTargetKey);
-                    if (targetObj && targetObj.mesh && targetObj.mesh.children[1] && targetObj.tempSimonColor !== undefined) {
-                        targetObj.mesh.children[1].material.color.setHex(targetObj.tempSimonColor);
+                    if (targetObj && this.keyboard && targetObj.tempSimonColor !== undefined) {
+                        this.keyboard.setKeyColor(targetObj, targetObj.tempSimonColor, false);
                     }
 
                     this.exerciseIndex++;

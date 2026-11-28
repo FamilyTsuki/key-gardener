@@ -43,10 +43,6 @@
     user-select: none;
 }
 
-.intro-video.glitching {
-    animation: glitchVideo 0.5s infinite;
-}
-
 .glitch-canvas-overlay {
     position: fixed;
     top: 0;
@@ -54,21 +50,6 @@
     width: 100%;
     height: 100%;
     z-index: 3;
-    pointer-events: none;
-}
-
-.intro-cinematic-container:has(.intro-video.glitching)::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: var(--white);
-    opacity: 0;
-    z-index: 2;
-    mix-blend-mode: difference;
-    animation: strobeDifference 0.3s infinite;
     pointer-events: none;
 }
 
@@ -127,38 +108,6 @@
 /* ============================================================
    ANIMATIONS
    ============================================================ */
-@keyframes glitchVideo {
-    0%,
-    100% {
-        transform: translate(0);
-        filter: hue-rotate(0deg) saturate(1) brightness(1);
-    }
-    10% {
-        transform: translate(6px, 0);
-        filter: hue-rotate(100deg) saturate(3) brightness(1.12) contrast(1.2);
-    }
-    22% {
-        transform: translate(-8px, 1px);
-        filter: hue-rotate(80deg) saturate(2.5) brightness(0.95) contrast(1.3);
-    }
-    35% {
-        transform: translate(5px, -2px);
-        filter: hue-rotate(120deg) saturate(4) brightness(1.08);
-    }
-    50% {
-        transform: translate(-6px, 0);
-        filter: hue-rotate(90deg) saturate(2.8) brightness(1.15) contrast(1.15);
-    }
-    65% {
-        transform: translate(4px, 1px);
-        filter: hue-rotate(110deg) saturate(3.5) brightness(0.97);
-    }
-    80% {
-        transform: translate(-4px, -1px);
-        filter: hue-rotate(95deg) saturate(3) brightness(1.1) contrast(1.1);
-    }
-}
-
 @keyframes virusFadeIn {
     from {
         opacity: 0;
@@ -197,16 +146,6 @@
     }
 }
 
-@keyframes strobeDifference {
-    0%,
-    100% {
-        opacity: 0;
-    }
-    50% {
-        opacity: 0.15;
-    }
-}
-
 @keyframes blinkPrompt {
     0%,
     100% {
@@ -229,22 +168,28 @@
     position: absolute;
     top: 50%;
     left: 50%;
-    transform: translate(-50%, -50%) scale(0);
+    transform: translate(-50%, -50%) scale(0, 0);
+    opacity: 0;
     width: 240px;
     height: 576px;
     z-index: 5;
-    transition: transform 1.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    transition: transform 0.4s ease-out;
     pointer-events: none;
-    object-fit: cover;
-    filter: blur(3px) drop-shadow(0 0 15px rgb(39, 131, 181));
+    filter: drop-shadow(0 0 18px rgb(39, 131, 181));
     user-select: none;
     -webkit-user-select: none;
     -moz-user-select: none;
     -webkit-user-drag: none;
 }
 
+/* Opens like a tear in the picture: a hairline of light splits the screen vertically,
+   stutters, then pries itself open sideways. No overshoot/bounce. */
 .cinematic-rift.visible {
-    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1, 1);
+    animation:
+        riftTear 1.6s cubic-bezier(0.16, 1, 0.3, 1),
+        riftBreath 3.4s ease-in-out 1.6s infinite;
 }
 
 .cinematic-rift.clickable {
@@ -252,9 +197,99 @@
     cursor: pointer;
 }
 
-.cinematic-rift.clickable:hover,
-.cinematic-rift:hover {
-    transform: translate(-50%, -50%) scale(1.02);
+.cinematic-rift.clickable:hover {
+    transform: translate(-50%, -50%) scale(1.03, 1.03);
+}
+
+.rift-flash {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+    background: radial-gradient(
+        ellipse 8% 60% at 50% 50%,
+        rgba(225, 248, 255, 0.95) 0%,
+        rgba(120, 210, 255, 0.45) 35%,
+        rgba(20, 60, 120, 0) 100%
+    );
+    mix-blend-mode: screen;
+    animation: riftFlash 0.9s ease-out forwards;
+}
+
+.intro-cinematic-container.rift-burst {
+    animation: riftShake 0.5s linear;
+}
+
+@keyframes riftTear {
+    0% {
+        transform: translate(-50%, -50%) scale(0.015, 0);
+        filter: brightness(6) drop-shadow(0 0 40px rgb(190, 240, 255));
+    }
+    16% {
+        transform: translate(-50%, -50%) scale(0.02, 1.04);
+        filter: brightness(6) drop-shadow(0 0 46px rgb(190, 240, 255));
+    }
+    26% {
+        transform: translate(-50%, -50%) scale(0.04, 1);
+    }
+    30% {
+        transform: translate(calc(-50% + 4px), -50%) scale(0.16, 1);
+    }
+    33% {
+        transform: translate(calc(-50% - 3px), -50%) scale(0.09, 1);
+    }
+    38% {
+        transform: translate(-50%, -50%) scale(0.22, 1);
+        filter: brightness(2.5) drop-shadow(0 0 32px rgb(120, 210, 255));
+    }
+    100% {
+        transform: translate(-50%, -50%) scale(1, 1);
+        filter: brightness(1) drop-shadow(0 0 18px rgb(39, 131, 181));
+    }
+}
+
+@keyframes riftBreath {
+    0%,
+    100% {
+        filter: brightness(1) drop-shadow(0 0 16px rgb(39, 131, 181));
+    }
+    50% {
+        filter: brightness(1.12) drop-shadow(0 0 30px rgb(70, 170, 225));
+    }
+}
+
+@keyframes riftFlash {
+    0% {
+        opacity: 0;
+        transform: scaleX(0.3);
+    }
+    12% {
+        opacity: 1;
+        transform: scaleX(1);
+    }
+    100% {
+        opacity: 0;
+        transform: scaleX(4);
+    }
+}
+
+@keyframes riftShake {
+    0%, 100% { transform: translate(0, 0); }
+    10% { transform: translate(-6px, 2px); }
+    20% { transform: translate(5px, -3px); }
+    30% { transform: translate(-4px, 1px); }
+    45% { transform: translate(3px, 2px); }
+    60% { transform: translate(-2px, -1px); }
+    80% { transform: translate(1px, 1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cinematic-rift.visible {
+        animation: none;
+    }
+    .intro-cinematic-container.rift-burst {
+        animation: none;
+    }
 }
 
 .intro-dialogue-container {
@@ -338,4 +373,64 @@
 
 .intro-prologue-text.visible {
     opacity: 1;
+}
+
+/* ============================================================
+   SKIP
+   ============================================================ */
+.intro-skip-btn {
+    position: fixed;
+    right: calc(24px + env(safe-area-inset-right, 0px));
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    z-index: 1001;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    font: 600 14px/1 system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.75);
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    cursor: pointer;
+    opacity: 0;
+    animation: introSkipIn 0.6s ease 1.5s forwards;
+    transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.intro-skip-btn:hover,
+.intro-skip-btn:focus-visible {
+    color: #fff;
+    border-color: var(--primary-color);
+    background: rgba(0, 0, 0, 0.7);
+    outline: none;
+}
+
+.intro-skip-btn kbd {
+    font: 600 11px/1 ui-monospace, monospace;
+    padding: 3px 6px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.intro-cinematic-container.skipping {
+    opacity: 0;
+    transition: opacity 0.4s ease;
+}
+
+.intro-cinematic-container.skipping .intro-skip-btn,
+.intro-cinematic-container.transitioning .intro-skip-btn {
+    animation: none;
+    opacity: 0;
+    pointer-events: none;
+}
+
+@keyframes introSkipIn {
+    to {
+        opacity: 1;
+    }
 }

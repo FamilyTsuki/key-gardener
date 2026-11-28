@@ -17,7 +17,6 @@ export class TrainingDecor {
 
         const dirLight = new THREE.DirectionalLight(0xffeedd, 1.5);
         dirLight.position.set(20, 30, 20);
-        dirLight.castShadow = true;
         decorGroup.add(dirLight);
 
         const floorGeo = new THREE.PlaneGeometry(200, 200);
@@ -46,18 +45,23 @@ export class TrainingDecor {
         decorGroup.add(wall);
 
         const shojiMat = new THREE.MeshStandardMaterial({ color: 0x4a3219, roughness: 0.9 });
+        const vBeamGeo = new THREE.BoxGeometry(0.5, 40, 0.5);
+        const vBeams = new THREE.InstancedMesh(vBeamGeo, shojiMat, 7);
+        const hBeamGeo = new THREE.BoxGeometry(100, 0.5, 0.5);
+        const hBeams = new THREE.InstancedMesh(hBeamGeo, shojiMat, 5);
+        const m4 = new THREE.Matrix4();
         for (let i = -3; i <= 3; i++) {
-            const vBeamGeo = new THREE.BoxGeometry(0.5, 40, 0.5);
-            const vBeam = new THREE.Mesh(vBeamGeo, shojiMat);
-            vBeam.position.set(15 + i * 12, 19.5, -17.8);
-            decorGroup.add(vBeam);
+            m4.makeTranslation(15 + i * 12, 19.5, -17.8);
+            vBeams.setMatrixAt(i + 3, m4);
         }
         for (let i = 0; i <= 4; i++) {
-            const hBeamGeo = new THREE.BoxGeometry(100, 0.5, 0.5);
-            const hBeam = new THREE.Mesh(hBeamGeo, shojiMat);
-            hBeam.position.set(15, i * 8, -17.8);
-            decorGroup.add(hBeam);
+            m4.makeTranslation(15, i * 8, -17.8);
+            hBeams.setMatrixAt(i, m4);
         }
+        vBeams.instanceMatrix.needsUpdate = true;
+        hBeams.instanceMatrix.needsUpdate = true;
+        decorGroup.add(vBeams, hBeams);
+
         const bottomTrimGeo = new THREE.BoxGeometry(100, 1, 1);
         const bottomTrim = new THREE.Mesh(bottomTrimGeo, shojiMat);
         bottomTrim.position.set(15, 0, -17.5);
@@ -67,6 +71,8 @@ export class TrainingDecor {
         const topTrim = new THREE.Mesh(topTrimGeo, shojiMat);
         topTrim.position.set(15, 39, -17.5);
         decorGroup.add(topTrim);
+
+        disposables.push(floorGeo, floorMat, wallGeo, wallMat, shojiMat, vBeamGeo, hBeamGeo, bottomTrimGeo, topTrimGeo);
 
         return () => {
             return { y: 0, rotationX: 0, rotationZ: 0 };
