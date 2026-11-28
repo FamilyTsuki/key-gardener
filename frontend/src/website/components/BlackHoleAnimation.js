@@ -1,5 +1,5 @@
 import * as THREE from "/node_modules/three/build/three.module.js";
-import ModelLoader from "../../core/utils/ModelLoader.js";
+import { ProceduralBlackHole } from "./ProceduralBlackHole.js";
 
 export class BlackHoleAnimation {
     constructor(containerElement) {
@@ -18,7 +18,7 @@ export class BlackHoleAnimation {
         this.setupEnvironment();
         this.setupLights();
         this.createSpace();
-        await this.loadBlackHole();
+        this.createBlackHole();
         this.setupRenderer();
         this.attachEvents();
         this.startRendering();
@@ -112,31 +112,16 @@ export class BlackHoleAnimation {
     }
 
     /**
-     * Loads the black hole.
+     * Creates the procedural black hole (shader-only, nothing to download).
      */
-    loadBlackHole() {
-        return new Promise((resolve) => {
-            ModelLoader.load('/asset/game_assets/models/black_hole.glb', (gltf) => {
-                this.blackHoleObject = gltf.scene;
-                
-                this.blackHoleObject.scale.set(1000, 1000, 1000);
-                
-                this.blackHoleObject.position.set(0, -50, -1000);
-                
-                this.blackHoleObject.rotation.x = Math.PI / 6;
-                this.blackHoleObject.rotation.z = -Math.PI / 8;
-                this.blackHoleObject.rotation.y = Math.PI / 6;
-                
-                this.blackHoleObject.traverse((sceneNode) => {
-                    if (sceneNode.isMesh && sceneNode.material) {
-                        sceneNode.material.fog = false;
-                    }
-                });
-                
-                this.scene.add(this.blackHoleObject);
-                resolve();
-            });
-        });
+    createBlackHole() {
+        this.blackHole = new ProceduralBlackHole({ radius: 1000 });
+        this.blackHoleObject = this.blackHole.group;
+        this.blackHoleObject.position.set(0, -50, -1000);
+        this.blackHoleObject.rotation.x = Math.PI / 6;
+        this.blackHoleObject.rotation.z = -Math.PI / 8;
+        this.blackHoleObject.rotation.y = Math.PI / 6;
+        this.scene.add(this.blackHoleObject);
     }
 
     /**
@@ -187,13 +172,14 @@ export class BlackHoleAnimation {
     startRendering() {
         const renderLoop = () => {
             this.animationFrameId = requestAnimationFrame(renderLoop);
+            if (document.hidden) return;
             
             const time = performance.now() * 0.001;
             if (this.starsMaterial && this.starsMaterial.userData.uniforms) {
                 this.starsMaterial.userData.uniforms.uTime.value = time;
             }
-            if (this.blackHoleObject) {
-                this.blackHoleObject.rotateY(-0.0003);
+            if (this.blackHole) {
+                this.blackHole.update(time);
             }
 
             this.renderer.render(this.scene, this.camera);
@@ -207,10 +193,25 @@ export class BlackHoleAnimation {
     destroy() {
         if (this.animationFrameId) {
             cancelAnimationFrame(this.animationFrameId);
+            this.animationFrameId = null;
         }
         if (this.resizeHandler) {
             window.removeEventListener("resize", this.resizeHandler);
         }
+        if (this.blackHole) {
+            this.blackHole.dispose();
+            this.blackHole = null;
+        }
+        this.scene.traverse((object) => {
+            if (object.isPoints || object.isMesh) {
+                if (object.geometry && object.isPoints) {
+                    object.geometry.dispose();
+                }
+                if (object.material && object.isPoints) {
+                    object.material.dispose();
+                }
+            }
+        });
         if (this.renderer && this.renderer.domElement) {
             const canvas = this.renderer.domElement;
             if (canvas.parentNode) {

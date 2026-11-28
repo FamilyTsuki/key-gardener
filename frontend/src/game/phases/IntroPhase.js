@@ -406,13 +406,13 @@ export class IntroPhase extends GamePhase {
         
         AudioManager.playSFX("/asset/game_assets/sounds/rift-clic.wav", "environment", 1.0);
         
-        setTimeout(() => {
+        this.timeouts.push(setTimeout(() => {
             AudioManager.playSFX("/asset/game_assets/sounds/pull.wav", "environment", 1.0);
-        }, 300);
+        }, 300));
 
-        setTimeout(() => {
+        this.timeouts.push(setTimeout(() => {
             this.gameEngine.loadLevel(this.gameEngine.currentLevel || 1);
-        }, IntroPhase.RIFT_TRANSITION_DELAY_MS);
+        }, IntroPhase.RIFT_TRANSITION_DELAY_MS));
     }
 
     /**

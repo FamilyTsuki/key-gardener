@@ -163,7 +163,7 @@ const SITEMAP_ROUTES = [
     { path: "/login", freq: "monthly", priority: "0.5" },
     { path: "/register", freq: "monthly", priority: "0.5" },
     { path: "/faq", freq: "monthly", priority: "0.6" },
-    { path: "/donate", freq: "monthly", priority: "0.4" },
+    { path: "/support", freq: "monthly", priority: "0.4" },
     { path: "/legal", freq: "monthly", priority: "0.3" },
 ];
 
@@ -200,7 +200,7 @@ const PAGE_META = {
         descEn: (game) => `Learn how to improve your typing speed and master ${game} with our tips and tricks.`,
         schemaType: "FAQPage",
     },
-    "/donate": {
+    "/support": {
         titleSuffix: "Soutenir le Projet",
         descFr: (game) => `Soutenez le développement de ${game} et aidez-nous à améliorer l'expérience de jeu pour tous.`,
         descEn: (game) => `Support the development of ${game} and help us improve the gaming experience for everyone.`,
@@ -211,6 +211,13 @@ const PAGE_META = {
         descEn: (game) => `Read the legal notices, privacy policy and terms of service for ${game}.`,
     },
 };
+
+const toSeoSafeGameName = (gameName) =>
+    String(gameName || "Key Gardener")
+        .replace(/\u2766/g, "e")
+        .replace(/[\u2700-\u27BF]/g, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
 
 const buildPageMeta = (routePath, gameName) => {
     const pageMeta = PAGE_META[routePath];
@@ -269,13 +276,13 @@ const buildSeoTags = ({ title, descFr, descEn, schemaType, canonicalUrl, baseUrl
 const injectHtmlPlaceholders = (html, { title, seoTags, canonicalUrl, gameName, googleClientId, supportEmail, nonce }) => {
     return html
         .replace(/<html lang="en">/, `<html lang="fr">`)
+        .replaceAll("Key Gardener", gameName)
         .replace(/<title>.*<\/title>/, `<title>${title}</title>`)
         .replace("<!-- SSR Tags Placeholder -->", seoTags)
         .replace("</head>", `  <link rel="canonical" href="${canonicalUrl}" >\n</head>`)
         .replace("GOOGLE_CLIENT_ID_PLACEHOLDER", googleClientId)
         .replace("SUPPORT_EMAIL_PLACEHOLDER", supportEmail)
-        .replaceAll("NONCE_PLACEHOLDER", nonce || "")
-        .replaceAll("Key Gardener", gameName);
+        .replaceAll("NONCE_PLACEHOLDER", nonce || "");
 };
 
 app.get("*", (req, res) => {
@@ -290,10 +297,11 @@ app.get("*", (req, res) => {
         }
 
         const canonicalUrl = `${BASE_URL}${req.path === "/" ? "" : req.path}`;
-        const ogImage = `${BASE_URL}/asset/img/boykisser.gif`;
+        const ogImage = `${BASE_URL}/asset/img/home.webp`;
 
-        const { title, descFr, descEn, schemaType } = buildPageMeta(req.path, GAME_NAME);
-        const seoTags = buildSeoTags({ title, descFr, descEn, schemaType, canonicalUrl, baseUrl: BASE_URL, ogImage, gameName: GAME_NAME });
+        const seoGameName = toSeoSafeGameName(GAME_NAME);
+        const { title, descFr, descEn, schemaType } = buildPageMeta(req.path, seoGameName);
+        const seoTags = buildSeoTags({ title, descFr, descEn, schemaType, canonicalUrl, baseUrl: BASE_URL, ogImage, gameName: seoGameName });
 
         const finalHtml = injectHtmlPlaceholders(htmlData, {
             title,
@@ -335,6 +343,8 @@ const startServer = async () => {
     }
 };
 
-startServer();
+if (require.main === module) {
+    startServer();
+}
 
 module.exports = app;

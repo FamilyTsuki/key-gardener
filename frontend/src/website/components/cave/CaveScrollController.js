@@ -6,6 +6,13 @@ export class CaveScrollController {
         this.camera = camera;
         this.scrollTween = null;
         this.hasInitializedTimeout = false;
+        this._initTimeoutId = null;
+        this._imgLoadTimer = null;
+        this._boundOnImgLoad = () => {
+            clearTimeout(this._imgLoadTimer);
+            this._imgLoadTimer = setTimeout(() => this.setupScrollTrigger(), 50);
+        };
+        this._trackedImages = [];
         gsap.registerPlugin(ScrollTrigger);
     }
 
@@ -37,15 +44,14 @@ export class CaveScrollController {
         images.forEach(img => {
             if (!img.complete && !img.dataset.hasLoadListener) {
                 img.dataset.hasLoadListener = "true";
-                img.addEventListener("load", () => {
-                    this.setupScrollTrigger();
-                });
+                img.addEventListener("load", this._boundOnImgLoad);
+                this._trackedImages.push(img);
             }
         });
 
         if (!this.hasInitializedTimeout) {
             this.hasInitializedTimeout = true;
-            setTimeout(() => this.setupScrollTrigger(), 500);
+            this._initTimeoutId = setTimeout(() => this.setupScrollTrigger(), 500);
         }
 
         const appElement = document.getElementById("app");
@@ -140,6 +146,19 @@ export class CaveScrollController {
      * Cleans up the scroll controller listeners.
      */
     cleanup() {
+        if (this._initTimeoutId) {
+            clearTimeout(this._initTimeoutId);
+            this._initTimeoutId = null;
+        }
+        if (this._imgLoadTimer) {
+            clearTimeout(this._imgLoadTimer);
+            this._imgLoadTimer = null;
+        }
+        for (const img of this._trackedImages) {
+            img.removeEventListener("load", this._boundOnImgLoad);
+            delete img.dataset.hasLoadListener;
+        }
+        this._trackedImages = [];
         if (this.scrollTween) {
             this.scrollTween.kill();
             this.scrollTween = null;

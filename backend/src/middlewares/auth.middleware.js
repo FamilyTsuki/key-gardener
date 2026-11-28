@@ -8,8 +8,19 @@ const User = require("../models/User");
  * @param {import("express").Response} res - The Express response object.
  * @param {import("express").NextFunction} next - The next middleware function in the stack.
  */
+const extractToken = (req) => {
+    if (req.cookies && req.cookies.jwt) {
+        return req.cookies.jwt;
+    }
+    const authHeader = req.headers && req.headers.authorization;
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+        return authHeader.split(" ")[1];
+    }
+    return null;
+};
+
 const verifyToken = async (req, res, next) => {
-    const token = req.cookies.jwt;
+    const token = extractToken(req);
 
     if (!token) {
         return res
@@ -53,7 +64,7 @@ const verifyToken = async (req, res, next) => {
  * @param {import("express").NextFunction} next - The next middleware function in the stack.
  */
 const optionalVerifyToken = async (req, res, next) => {
-    const token = req.cookies.jwt;
+    const token = extractToken(req);
 
     if (!token) {
         req.user = null;

@@ -5,6 +5,23 @@ import { applyTriplanarMapping } from './TextureUtils.js';
  * Utility class responsible for constructing the visual elements of the World Map.
  */
 export class WorldMapBuilder {
+    static _sharedGeos = null;
+
+    static _getHexGeometries() {
+        if (!this._sharedGeos) {
+            const bodyGeometry = new THREE.CylinderGeometry(1.5, 1.5, 120.0, 6);
+            const bevelGeometry = new THREE.CylinderGeometry(1.3, 1.5, 0.4, 6);
+            const bodyEdges = new THREE.EdgesGeometry(bodyGeometry);
+            const bevelEdges = new THREE.EdgesGeometry(bevelGeometry);
+            bodyGeometry.userData.shared = true;
+            bevelGeometry.userData.shared = true;
+            bodyEdges.userData.shared = true;
+            bevelEdges.userData.shared = true;
+            this._sharedGeos = { bodyGeometry, bevelGeometry, bodyEdges, bevelEdges };
+        }
+        return this._sharedGeos;
+    }
+
     /**
      * Creates a texture with a letter on it.
      * @param {any} letter - The letter.
@@ -48,27 +65,32 @@ export class WorldMapBuilder {
      */
     static createBeveledHexagon(sideMaterial, topMaterial) {
         const group = new THREE.Group();
+        const { bodyGeometry, bevelGeometry, bodyEdges, bevelEdges } = this._getHexGeometries();
 
-        const bodyGeometry = new THREE.CylinderGeometry(1.5, 1.5, 120.0, 6);
         const bodyMesh = new THREE.Mesh(bodyGeometry, sideMaterial);
         bodyMesh.position.y = -58.4;
+        bodyMesh.matrixAutoUpdate = false;
+        bodyMesh.updateMatrix();
 
-        const bevelGeometry = new THREE.CylinderGeometry(1.3, 1.5, 0.4, 6);
         const bevelMesh = new THREE.Mesh(bevelGeometry, [
             sideMaterial,
             topMaterial,
             sideMaterial,
         ]);
         bevelMesh.position.y = 1.8;
+        bevelMesh.matrixAutoUpdate = false;
+        bevelMesh.updateMatrix();
 
         const lineMaterial = new THREE.LineBasicMaterial({ color: 0x333333 });
 
-        const bodyEdges = new THREE.EdgesGeometry(bodyGeometry);
         const bodyLine = new THREE.LineSegments(bodyEdges, lineMaterial);
+        bodyLine.matrixAutoUpdate = false;
+        bodyLine.updateMatrix();
         bodyMesh.add(bodyLine);
 
-        const bevelEdges = new THREE.EdgesGeometry(bevelGeometry);
         const bevelLine = new THREE.LineSegments(bevelEdges, lineMaterial);
+        bevelLine.matrixAutoUpdate = false;
+        bevelLine.updateMatrix();
         bevelMesh.add(bevelLine);
 
         group.add(bodyMesh);
@@ -221,10 +243,14 @@ export class WorldMapBuilder {
         });
 
         const floorEdges = new THREE.LineSegments(edgesGeometry, edgesMaterial);
+        floorEdges.matrixAutoUpdate = false;
+        floorEdges.updateMatrix();
         floorMesh.add(floorEdges);
 
         floorMesh.position.z = 35;
         floorMesh.rotateY(-Math.PI / 6);
+        floorMesh.matrixAutoUpdate = false;
+        floorMesh.updateMatrix();
 
         group.add(floorMesh);
     }

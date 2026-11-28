@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
+const requireAdmin = require('../middlewares/admin.middleware');
 
 /**
  * Scans a directory within the game source folder and returns file basenames, filtering out core game classes.
@@ -21,7 +22,7 @@ const getFilesFromDir = (dirPath) => {
     }
 };
 
-router.get('/entities', (req, res) => {
+router.get('/entities', requireAdmin, (req, res) => {
     try {
         const phases = getFilesFromDir('phases');
         const events = getFilesFromDir('events');

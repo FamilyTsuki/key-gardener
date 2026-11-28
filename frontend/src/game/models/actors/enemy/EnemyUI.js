@@ -15,6 +15,8 @@ export class EnemyUI {
         this.hpSprite.scale.set(2, 0.5, 1);
         this.hpSprite.position.y = 4.0;
         this.hpSprite.renderOrder = 999;
+        this._lastHp = null;
+        this._lastHpMax = null;
     }
 
     /**
@@ -23,6 +25,13 @@ export class EnemyUI {
      * @param {any} hpMax - The hpMax.
      */
     updateHpBar(hp, hpMax) {
+        const displayHp = Math.ceil(Math.max(0, hp));
+        if (this._lastHp === displayHp && this._lastHpMax === hpMax) {
+            return;
+        }
+        this._lastHp = displayHp;
+        this._lastHpMax = hpMax;
+
         const ctx = this.hpContext;
         const width = this.hpCanvas.width;
         const height = this.hpCanvas.height;
@@ -76,5 +85,25 @@ export class EnemyUI {
      */
     attachToModel(model) {
         model.add(this.hpSprite);
+    }
+
+    /**
+     * Disposes the canvas texture and sprite material.
+     */
+    dispose() {
+        if (this.hpSprite) {
+            if (this.hpSprite.parent) {
+                this.hpSprite.parent.remove(this.hpSprite);
+            }
+            if (this.hpSprite.material) {
+                if (this.hpSprite.material.map) {
+                    this.hpSprite.material.map.dispose();
+                }
+                this.hpSprite.material.dispose();
+            }
+            this.hpSprite = null;
+        }
+        this.hpCanvas = null;
+        this.hpContext = null;
     }
 }

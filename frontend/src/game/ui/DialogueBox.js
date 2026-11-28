@@ -139,10 +139,11 @@ export class DialogueBox {
 
         this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
         this.renderer.setSize(400, 500);
-        this.renderer.setPixelRatio(window.devicePixelRatio);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         this.speakerContainer.appendChild(this.renderer.domElement);
 
         ModelLoader.load(modelPath, (gltf) => {
+            if (!this.scene || !this.renderer || !this.camera) return;
             this.model = gltf.scene;
             
             const box = new THREE.Box3().setFromObject(this.model);
@@ -163,25 +164,17 @@ export class DialogueBox {
             this.model.position.y -= 0.5;
 
             if (this.blackenModel) {
+                this._blackMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
                 this.model.traverse((child) => {
                     if (child.isMesh) {
-                        child.material = new THREE.MeshBasicMaterial({ color: 0x000000 });
+                        child.material = this._blackMaterial;
                     }
                 });
             }
 
-            if (!this.scene) return;
             this.scene.add(this.model);
-            
             this.camera.lookAt(0, -0.5, 0);
-
-            const animate = () => {
-                if (!this.renderer || !this.scene || !this.camera) return;
-                this.animationId = requestAnimationFrame(animate);
-                
-                this.renderer.render(this.scene, this.camera);
-            };
-            animate();
+            this.renderer.render(this.scene, this.camera);
         }, undefined, (error) => {
             console.error("Failed to load speaker model:", error);
         });
@@ -264,6 +257,10 @@ export class DialogueBox {
         if (this.animationId) {
             cancelAnimationFrame(this.animationId);
             this.animationId = null;
+        }
+        if (this._blackMaterial) {
+            this._blackMaterial.dispose();
+            this._blackMaterial = null;
         }
         if (this.renderer) {
             this.renderer.dispose();

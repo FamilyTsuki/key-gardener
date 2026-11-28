@@ -15,6 +15,19 @@ export class AmbientBackground {
         this.context = this.canvas.getContext("2d");
         this.animationId = null;
         this.runFrame = this.runFrame.bind(this);
+        this._scanlineCanvas = this._buildScanlineCanvas(this.canvas.width, this.canvas.height);
+    }
+
+    _buildScanlineCanvas(w, h) {
+        const off = document.createElement("canvas");
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext("2d");
+        octx.fillStyle = "rgba(0, 255, 100, 0.018)";
+        for (let y = 0; y < h; y += 4) {
+            octx.fillRect(0, y, w, 1);
+        }
+        return off;
     }
 
     /**
@@ -35,10 +48,10 @@ export class AmbientBackground {
 
         ctx.clearRect(0, 0, w, h);
 
-        for (let y = 0; y < h; y += 4) {
-            const intensity = 0.015 + 0.008 * Math.sin(time * 0.7 + y * 0.01);
-            ctx.fillStyle = `rgba(0, 255, 100, ${intensity})`;
-            ctx.fillRect(0, y, w, 1);
+        if (this._scanlineCanvas) {
+            ctx.globalAlpha = 0.75 + 0.25 * Math.sin(time * 0.7);
+            ctx.drawImage(this._scanlineCanvas, 0, 0);
+            ctx.globalAlpha = 1;
         }
 
         const pulseRadius = 180 + 40 * Math.sin(time * 1.2);
@@ -73,6 +86,7 @@ export class AmbientBackground {
             cancelAnimationFrame(this.animationId);
             this.animationId = null;
         }
+        this._scanlineCanvas = null;
         if (this.canvas) {
             this.canvas.remove();
             this.canvas = null;
@@ -98,6 +112,23 @@ export class GlitchEffect {
         this.context = this.canvas.getContext("2d");
         this.animationId = null;
         this.runFrame = this.runFrame.bind(this);
+        this._scanlineCanvas = this._buildScanlineCanvas(this.canvas.width, this.canvas.height);
+    }
+
+    _buildScanlineCanvas(w, h) {
+        const off = document.createElement("canvas");
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext("2d");
+        octx.strokeStyle = "rgba(0, 255, 100, 0.025)";
+        octx.lineWidth = 1;
+        octx.beginPath();
+        for (let y = 0; y < h; y += 3) {
+            octx.moveTo(0, y);
+            octx.lineTo(w, y);
+        }
+        octx.stroke();
+        return off;
     }
 
     /**
@@ -151,13 +182,8 @@ export class GlitchEffect {
             ctx.fillRect(bx, by, bw, bh);
         }
 
-        ctx.strokeStyle = "rgba(0, 255, 100, 0.025)";
-        ctx.lineWidth = 1;
-        for (let y = 0; y < h; y += 3) {
-            ctx.beginPath();
-            ctx.moveTo(0, y);
-            ctx.lineTo(w, y);
-            ctx.stroke();
+        if (this._scanlineCanvas) {
+            ctx.drawImage(this._scanlineCanvas, 0, 0);
         }
 
         this.animationId = requestAnimationFrame(this.runFrame);
@@ -171,6 +197,7 @@ export class GlitchEffect {
             cancelAnimationFrame(this.animationId);
             this.animationId = null;
         }
+        this._scanlineCanvas = null;
         if (this.canvas) {
             this.canvas.remove();
             this.canvas = null;

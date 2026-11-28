@@ -13,11 +13,20 @@ export default class AbstractView {
     }
 
     /**
+     * Replaces decorative glyphs (like U+2766 floral heart) with plain ASCII equivalents for browser metadata and filenames.
+     * @param {string} name
+     * @returns {string}
+     */
+    static normalizeGameName(name) {
+        return name ? String(name).replace(/\u2766/g, "e").replace(/[\u2700-\u27BF]/g, "").replace(/\s{2,}/g, " ").trim() : "";
+    }
+
+    /**
      * Sets the document title.
      * @param {any} title - The title.
      */
     setTitle(title) {
-        const gameName = window.GAME_NAME;
+        const gameName = AbstractView.normalizeGameName(window.GAME_NAME);
         if (gameName) {
             document.title = `${title} - ${gameName}`;
         } else {

@@ -6,6 +6,7 @@ import * as THREE from 'three';
  * @param {any} scale - The scale.
  */
 export function applyTriplanarMapping(material, scale = 0.05) {
+    material.customProgramCacheKey = () => `triplanar_${scale}`;
     material.onBeforeCompile = (shader) => {
         shader.vertexShader = `
             varying vec3 vLocalPos;

@@ -30,6 +30,19 @@ export class InfiniteVoidPhase extends GamePhase {
         this.tab_lettre = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"];
         this.recentlyUsed = [];
         this.isReady = false;
+        this._tmpCamPos = new THREE.Vector3();
+        this._tmpLookAt = new THREE.Vector3();
+        this._tmpQuatCur = new THREE.Quaternion();
+        this._tmpQuatTgt = new THREE.Quaternion();
+        this._tmpFireDir = new THREE.Vector3();
+        this._voidTimeouts = [];
+    }
+
+    resize() {
+        if (this.camera) {
+            this.camera.aspect = window.innerWidth / window.innerHeight;
+            this.camera.updateProjectionMatrix();
+        }
     }
 
     /**
@@ -178,30 +191,26 @@ export class InfiniteVoidPhase extends GamePhase {
             const playerPos = this.player.mesh.position;
 
             if (this.isEncounterTriggered && this.voidCreature) {
-                const targetCamPos = new THREE.Vector3();
-                const targetLookAt = new THREE.Vector3();
                 const creaturePos = this.voidCreature.mesh.position;
-                targetCamPos.set(playerPos.x + 12, playerPos.y + 12, playerPos.z - 18);
-                targetLookAt.set(creaturePos.x, creaturePos.y + 3, creaturePos.z);
+                this._tmpCamPos.set(playerPos.x + 12, playerPos.y + 12, playerPos.z - 18);
+                this._tmpLookAt.set(creaturePos.x, creaturePos.y + 3, creaturePos.z);
 
-                this.camera.position.lerp(targetCamPos, 3 * deltaTime);
+                this.camera.position.lerp(this._tmpCamPos, 3 * deltaTime);
 
-                const currentQuat = this.camera.quaternion.clone();
-                this.camera.lookAt(targetLookAt);
-                const targetQuat = this.camera.quaternion.clone();
-                this.camera.quaternion.copy(currentQuat);
-                this.camera.quaternion.slerp(targetQuat, 4 * deltaTime);
+                this._tmpQuatCur.copy(this.camera.quaternion);
+                this.camera.lookAt(this._tmpLookAt);
+                this._tmpQuatTgt.copy(this.camera.quaternion);
+                this.camera.quaternion.copy(this._tmpQuatCur).slerp(this._tmpQuatTgt, 4 * deltaTime);
             } else if (this.isCameraReturning) {
-                const targetCamPos = new THREE.Vector3(playerPos.x + 5, playerPos.y + 21, playerPos.z + 14);
-                const targetLookAt = new THREE.Vector3(playerPos.x, playerPos.y, playerPos.z);
+                this._tmpCamPos.set(playerPos.x + 5, playerPos.y + 21, playerPos.z + 14);
+                this._tmpLookAt.set(playerPos.x, playerPos.y, playerPos.z);
 
-                this.camera.position.lerp(targetCamPos, 3 * deltaTime);
+                this.camera.position.lerp(this._tmpCamPos, 3 * deltaTime);
 
-                const currentQuat = this.camera.quaternion.clone();
-                this.camera.lookAt(targetLookAt);
-                const targetQuat = this.camera.quaternion.clone();
-                this.camera.quaternion.copy(currentQuat);
-                this.camera.quaternion.slerp(targetQuat, 4 * deltaTime);
+                this._tmpQuatCur.copy(this.camera.quaternion);
+                this.camera.lookAt(this._tmpLookAt);
+                this._tmpQuatTgt.copy(this.camera.quaternion);
+                this.camera.quaternion.copy(this._tmpQuatCur).slerp(this._tmpQuatTgt, 4 * deltaTime);
             } else {
                 this.camera.position.set(playerPos.x + 5, playerPos.y + 21, playerPos.z + 14);
                 this.camera.lookAt(playerPos.x, playerPos.y, playerPos.z);
@@ -241,9 +250,9 @@ export class InfiniteVoidPhase extends GamePhase {
                 const currentDistance = this.voidCreature.mesh.position.z - this.player.mesh.position.z;
                 if (currentDistance <= 8 && !this.player.isMoving && !this.encounterTimerStarted) {
                     this.encounterTimerStarted = true;
-                    setTimeout(() => {
+                    this._voidTimeouts.push(setTimeout(() => {
                         this.triggerVoidEncounter();
-                    }, 100);
+                    }, 100));
                 }
             } else if (!this.isEncounterTriggered) {
                 this.voidCreature.mesh.position.z = this.player.mesh.position.z + 100;
@@ -254,8 +263,8 @@ export class InfiniteVoidPhase extends GamePhase {
         }
 
         if (this.fireball && this.fireballTarget) {
-            const dir = new THREE.Vector3().subVectors(this.fireballTarget, this.fireball.position);
-            const dist = dir.length();
+            this._tmpFireDir.subVectors(this.fireballTarget, this.fireball.position);
+            const dist = this._tmpFireDir.length();
             if (dist < 1.0) {
                 this.gameEngine.scene.remove(this.fireball);
                 this.fireball.geometry.dispose();
@@ -264,12 +273,12 @@ export class InfiniteVoidPhase extends GamePhase {
                 
                 this.voidCreature.die();
                 
-                setTimeout(() => {
+                this._voidTimeouts.push(setTimeout(() => {
                     this.generateVictoryIsland();
-                }, 1500);
+                }, 1500));
             } else {
-                dir.normalize();
-                this.fireball.position.add(dir.multiplyScalar(15 * deltaTime));
+                this._tmpFireDir.normalize();
+                this.fireball.position.addScaledVector(this._tmpFireDir, 15 * deltaTime);
             }
         }
 
@@ -614,6 +623,10 @@ export class InfiniteVoidPhase extends GamePhase {
      * Cleans up the infinite void phase resources.
      */
     cleanup() {
+        for (const id of this._voidTimeouts) {
+            clearTimeout(id);
+        }
+        this._voidTimeouts = [];
         if (this.typingContainer) {
             this.typingContainer.remove();
         }
@@ -621,10 +634,24 @@ export class InfiniteVoidPhase extends GamePhase {
             this.voidCreature.cleanup();
         }
         if (this.player && this.player.mesh) this.gameEngine.scene.remove(this.player.mesh);
-        if (this.fireball) this.gameEngine.scene.remove(this.fireball);
-        if (this.worldMap) this.gameEngine.scene.remove(this.worldMap.group);
-        if (this.ambientLight) this.gameEngine.scene.remove(this.ambientLight);
-        if (this.playerLight) this.gameEngine.scene.remove(this.playerLight);
+        if (this.fireball) {
+            this.gameEngine.scene.remove(this.fireball);
+            if (this.fireball.geometry) this.fireball.geometry.dispose();
+            if (this.fireball.material) this.fireball.material.dispose();
+            this.fireball = null;
+        }
+        if (this.worldMap) {
+            this.worldMap.dispose();
+            this.worldMap = null;
+        }
+        if (this.ambientLight) {
+            this.gameEngine.scene.remove(this.ambientLight);
+            this.ambientLight.dispose && this.ambientLight.dispose();
+        }
+        if (this.playerLight) {
+            this.gameEngine.scene.remove(this.playerLight);
+            this.playerLight.dispose && this.playerLight.dispose();
+        }
         if (this.holeMesh) {
             this.gameEngine.scene.remove(this.holeMesh);
             if (this.holeMesh.geometry) this.holeMesh.geometry.dispose();

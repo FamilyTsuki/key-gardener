@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const postsController = require("../controllers/posts.controller");
 const verifyToken = require("../middlewares/auth.middleware");
+const requireAdmin = require("../middlewares/admin.middleware");
 const { apiLimiter } = require("../middlewares/rateLimiter.middleware");
 
 const multer = require("multer");
@@ -38,8 +39,8 @@ const upload = multer({
     }
 });
 
-router.get("/admin/reported", verifyToken, postsController.getReportedPosts);
-router.post("/admin/:id/approve", verifyToken, postsController.approvePost);
+router.get("/admin/reported", requireAdmin, postsController.getReportedPosts);
+router.post("/admin/:id/approve", requireAdmin, postsController.approvePost);
 
 router.get("/user/:userId", verifyToken.optional, postsController.getUserPosts);
 router.get("/", verifyToken.optional, postsController.getAllPosts);

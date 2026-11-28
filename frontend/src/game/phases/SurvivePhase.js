@@ -295,8 +295,11 @@ export class SurvivePhase extends GamePhase {
             this.input.applyPendingSpell(this.projectiles);
             
             const pTarget = this.player.targetPosition;
-            if (pTarget && this.keyboard) {
-                const k = this.keyboard.keyboardLayout.find(k => Math.abs(k.rawPosition.x - pTarget.x) < 0.1 && Math.abs(k.rawPosition.y - pTarget.y) < 0.1);
+            if (pTarget && this.keyboard && (pTarget.x !== this._lastTargetX || pTarget.y !== this._lastTargetY)) {
+                this._lastTargetX = pTarget.x;
+                this._lastTargetY = pTarget.y;
+                const k = this.enemies?._posKeyMap?.get(`${Math.round(pTarget.x * 10)}:${Math.round(pTarget.y * 10)}`) ||
+                    this.keyboard.keyboardLayout.find(k => Math.abs(k.rawPosition.x - pTarget.x) < 0.1 && Math.abs(k.rawPosition.y - pTarget.y) < 0.1);
                 if (k) this.lastPlayerKey = k.key;
             }
         }
@@ -379,9 +382,23 @@ export class SurvivePhase extends GamePhase {
      */
     cleanup() {
         this.renderer.cleanup(this.gameEngine.scene);
+
+        if (this.enemies) {
+            for (const enemy of this.enemies.container) {
+                this.enemies._disposeEnemyInstance(enemy);
+            }
+            if (this.enemies.boss && typeof this.enemies.boss.destroy === "function") {
+                this.enemies.boss.destroy();
+            }
+            this.enemies = null;
+        }
         
-        if (this.keyboard && this.renderer.worldGroup) {
-            this.renderer.worldGroup.remove(this.keyboard.group);
+        if (this.keyboard) {
+            if (this.renderer.worldGroup) {
+                this.renderer.worldGroup.remove(this.keyboard.group);
+            }
+            this.keyboard.dispose();
+            this.keyboard = null;
         }
         if (this.player && this.player.mesh && this.renderer.worldGroup) {
             this.renderer.worldGroup.remove(this.player.mesh);

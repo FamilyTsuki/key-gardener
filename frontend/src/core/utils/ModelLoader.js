@@ -7,6 +7,7 @@ class ModelLoader {
         this.loader = new GLTFLoader();
         this.cache = new Map();
         this.pending = new Map();
+        this.boneCache = new Map();
     }
 
     /**
@@ -16,40 +17,48 @@ class ModelLoader {
     async loadAsync(url) {
         if (this.cache.has(url)) {
             const cachedGltf = this.cache.get(url);
-            const clonedScene = this._cloneScene(cachedGltf.scene);
+            const clonedScene = this._cloneScene(cachedGltf.scene, url);
             return { ...cachedGltf, scene: clonedScene };
         }
 
         if (this.pending.has(url)) {
             const cachedGltf = await this.pending.get(url);
-            const clonedScene = this._cloneScene(cachedGltf.scene);
+            const clonedScene = this._cloneScene(cachedGltf.scene, url);
             return { ...cachedGltf, scene: clonedScene };
         }
 
         const loadPromise = this.loader.loadAsync(url).then(gltf => {
             this.cache.set(url, gltf);
-            this.pending.delete(url);
             return gltf;
+        }).finally(() => {
+            this.pending.delete(url);
         });
 
         this.pending.set(url, loadPromise);
 
         const gltf = await loadPromise;
-        const clonedScene = this._cloneScene(gltf.scene);
+        const clonedScene = this._cloneScene(gltf.scene, url);
         return { ...gltf, scene: clonedScene };
     }
 
     /**
      * _clones the scene.
      * @param {any} scene - The scene.
+     * @param {string} [url] - Optional cache key for bone detection.
      */
-    _cloneScene(scene) {
-        let hasBones = false;
-        scene.traverse((child) => {
-            if (child.isBone) {
-                hasBones = true;
+    _cloneScene(scene, url) {
+        let hasBones = url ? this.boneCache.get(url) : undefined;
+        if (hasBones === undefined) {
+            hasBones = false;
+            scene.traverse((child) => {
+                if (child.isBone) {
+                    hasBones = true;
+                }
+            });
+            if (url) {
+                this.boneCache.set(url, hasBones);
             }
-        });
+        }
         return hasBones ? SkeletonUtils.clone(scene) : scene.clone(true);
     }
 

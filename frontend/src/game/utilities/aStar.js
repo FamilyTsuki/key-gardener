@@ -4,7 +4,7 @@
  * @param {any} goalKey - The goalKey.
  * @param {any} gridRaw - The gridRaw.
  */
-export default function findBestPath(startKey, goalKey, gridRaw) {
+export default function findBestPath(startKey, goalKey, gridRaw, blockedKeys = null) {
     if (startKey === goalKey) {
         return [startKey];
     }
@@ -23,7 +23,7 @@ export default function findBestPath(startKey, goalKey, gridRaw) {
     const cameFrom = new Map();
 
     gScore.set(startKey, 0);
-    const startH = Math.sqrt((goalNode.x - startNode.x) ** 2 + (goalNode.y - startNode.y) ** 2);
+    const startH = Math.hypot(goalNode.x - startNode.x, goalNode.y - startNode.y);
     fScore.set(startKey, startH);
 
     while (openSet.size > 0) {
@@ -58,9 +58,13 @@ export default function findBestPath(startKey, goalKey, gridRaw) {
             if (closedSet.has(neighbourKey)) {
                 continue;
             }
+            if (blockedKeys && neighbourKey !== goalKey && neighbourKey !== startKey && blockedKeys.has(neighbourKey)) {
+                continue;
+            }
 
-            const dist = Math.sqrt(
-                (neighbourNode.x - currentNode.x) ** 2 + (neighbourNode.y - currentNode.y) ** 2
+            const dist = Math.hypot(
+                neighbourNode.x - currentNode.x,
+                neighbourNode.y - currentNode.y
             );
             const tentativeGScore = (gScore.get(currentKey) ?? Infinity) + dist;
 
@@ -68,8 +72,9 @@ export default function findBestPath(startKey, goalKey, gridRaw) {
                 cameFrom.set(neighbourKey, currentKey);
                 gScore.set(neighbourKey, tentativeGScore);
                 
-                const h = Math.sqrt(
-                    (goalNode.x - neighbourNode.x) ** 2 + (goalNode.y - neighbourNode.y) ** 2
+                const h = Math.hypot(
+                    goalNode.x - neighbourNode.x,
+                    goalNode.y - neighbourNode.y
                 );
                 fScore.set(neighbourKey, tentativeGScore + h);
 

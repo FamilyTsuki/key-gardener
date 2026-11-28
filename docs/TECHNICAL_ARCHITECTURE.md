@@ -1,7 +1,7 @@
 *Read this in other languages: [Français](TECHNICAL_ARCHITECTURE.fr.md)*
 
 <div align="center">
-  <h1>Technical Architecture: [GAME_NAME]</h1>
+  <h1>Technical Architecture: Key Gardener</h1>
   <p>Comprehensive overview of the stack, architectural decisions, and codebase organization.</p>
 </div>
 
@@ -83,7 +83,7 @@ The application operates as a **Single Page Application (SPA)** using a custom-b
 
 ## 3. The Game Engine (`frontend/src/game/`)
 
-This is the interactive core of [GAME_NAME]. Completely independent of the web views, it is structured to manage 3D entities and keyboard inputs with high performance.
+This is the interactive core of Key Gardener. Completely independent of the web views, it is structured to manage 3D entities and keyboard inputs with high performance.
 
 ### 3D Ecosystem
 - **Three.js**: WebGL library used for world rendering (Lights, GLTF Models, Procedural animations).
