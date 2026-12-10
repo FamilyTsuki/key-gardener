@@ -37,7 +37,7 @@ export class IntroPhase extends GamePhase {
         this.dialogueContainer = null;
         this.dialogueText = null;
         this.dialogueStep = 0;
-        this.dialogues = [LanguageManager.t("engine.introDialogue1"), LanguageManager.t("engine.introDialogue2")];
+        this.dialogues = [1, 2, 3, 4, 5].map((n) => LanguageManager.t(`engine.introDialogue${n}`));
         this.dialogueTimeout = null;
         this.typewriterInterval = null;
         this.idleTimeout = null;
@@ -106,7 +106,7 @@ export class IntroPhase extends GamePhase {
      */
     async showPrologue() {
         return new Promise((resolve) => {
-            const prologueText = el("div", { className: "intro-prologue-text" }, LanguageManager.t("engine.introPrologue"));
+            const prologueText = el("div", { className: "intro-prologue-text" }, this.getPrologueText());
             const prologueContainer = el("div", { className: "intro-prologue-container" }, prologueText);
 
             this.container.appendChild(prologueContainer);
@@ -129,6 +129,21 @@ export class IntroPhase extends GamePhase {
                 }
                 resolve();
             }, 11000));
+        });
+    }
+
+    /**
+     * Builds the prologue line with the player's real weekday and time (fourth-wall hook).
+     * @returns {string}
+     */
+    getPrologueText() {
+        const now = new Date();
+        const locale = LanguageManager.getLanguage() === "fr" ? "fr-FR" : "en-US";
+        const day = now.toLocaleDateString(locale, { weekday: "long" });
+        const time = now.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+        return LanguageManager.t("engine.introPrologue", {
+            day: day.charAt(0).toUpperCase() + day.slice(1),
+            time
         });
     }
 
@@ -173,7 +188,7 @@ export class IntroPhase extends GamePhase {
      */
     createDialogueDOM() {
         this.dialogueText = el("span", { className: "intro-dialogue-text" });
-        const skipIndicator = el("div", { className: "dialogue-skip-indicator" }, "↵ Enter / Space");
+        const skipIndicator = el("div", { className: "dialogue-skip-indicator" }, LanguageManager.t("common.skipIndicator"));
         const bubble = el("div", { className: "intro-dialogue-bubble" }, this.dialogueText, skipIndicator);
         const tail = el("div", { className: "intro-dialogue-tail" });
 

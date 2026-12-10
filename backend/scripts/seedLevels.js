@@ -12,8 +12,8 @@ const seedLevels = async () => {
                 phase_type: "world",
                 options: {
                     introType: "skyfall",
-                    dialogue: ["story.introLevel1", "story.introLevel2"],
-                    dialogueModel: "/asset/game_assets/models/player.glb",
+                    dialogue: ["story.arrival1", "story.arrival2", "story.arrival3"],
+                    dialogueModel: "/asset/game_assets/models/sempai.glb",
                     isSilhouetted: "true",
                     events: ["DoorEvent"]
                 }
@@ -34,7 +34,7 @@ const seedLevels = async () => {
                             triggerType: "time",
                             triggerValue: 2,
                             actionType: "dialogue",
-                            dialogue: ["story.hubWelcome1", "story.hubWelcome2"],
+                            dialogue: ["story.scribbles1", "story.scribbles2"],
                             dialogueModel: "/asset/game_assets/models/sempai.glb",
                             isSilhouetted: "true"
                         }
@@ -46,7 +46,7 @@ const seedLevels = async () => {
                 phase_type: "world",
                 options: {
                     introType: "staircase",
-                    dialogue: ["story.skillTreePrompt1", "story.skillTreePrompt2"],
+                    dialogue: ["story.skillTree1", "story.skillTree2"],
                     dialogueModel: "/asset/game_assets/models/sempai.glb",
                     isSilhouetted: "true",
                     events: ["JumpWordEvent", "DoorEvent"]
@@ -61,7 +61,16 @@ const seedLevels = async () => {
                     duration: 300,
                     spawnInterval: 5,
                     maxEnemies: 8,
-                    enemyWeights: { basic: 100 }
+                    enemyWeights: { basic: 100 },
+                    storyEvents: [
+                        {
+                            triggerType: "time",
+                            triggerValue: 60,
+                            actionType: "dialogue",
+                            dialogue: ["story.lightsOn1", "story.lightsOn2", "story.lightsOn3"],
+                            dialogueModel: "/asset/game_assets/models/sempai.glb"
+                        }
+                    ]
                 }
             },
             {
@@ -69,7 +78,7 @@ const seedLevels = async () => {
                 phase_type: "world",
                 options: {
                     introType: "skyfall",
-                    dialogue: ["story.flameWallWarn1", "story.flameWallWarn2"],
+                    dialogue: ["story.firewall1", "story.firewall2"],
                     dialogueModel: "/asset/game_assets/models/sempai.glb",
                     events: ["FlameWallEvent", "JumpWordEvent", "DoorEvent"]
                 }
@@ -87,10 +96,18 @@ const seedLevels = async () => {
                     storyEvents: [
                         {
                             triggerType: "time",
+                            triggerValue: 25,
+                            actionType: "dialogue",
+                            dialogue: ["story.gribouilleWho"],
+                            dialogueModel: "/asset/game_assets/models/bug.glb",
+                            isSilhouetted: "true"
+                        },
+                        {
+                            triggerType: "time",
                             triggerValue: 30,
                             actionType: "spawnBoss",
                             bossType: "giant_bug",
-                            dialogue: ["story.bugBossWarn1", "story.bugBossWarn2"],
+                            dialogue: ["story.knowsVoice1", "story.knowsVoice2", "story.knowsVoice3"],
                             dialogueModel: "/asset/game_assets/models/sempai.glb"
                         }
                     ]
@@ -101,6 +118,8 @@ const seedLevels = async () => {
                 phase_type: "world",
                 options: {
                     introType: "random",
+                    dialogue: ["story.hole1", "story.hole2"],
+                    dialogueModel: "/asset/game_assets/models/sempai.glb",
                     events: ["HoleEvent", "DoorEvent"]
                 }
             },
@@ -112,7 +131,16 @@ const seedLevels = async () => {
                     duration: 600,
                     spawnInterval: 3.5,
                     maxEnemies: 18,
-                    enemyWeights: { basic: 70, speedy: 30 }
+                    enemyWeights: { basic: 70, speedy: 30 },
+                    storyEvents: [
+                        {
+                            triggerType: "time",
+                            triggerValue: 5,
+                            actionType: "dialogue",
+                            dialogue: ["story.quarantine1", "story.quarantine2"],
+                            dialogueModel: "/asset/game_assets/models/sempai.glb"
+                        }
+                    ]
                 }
             },
             {
@@ -120,7 +148,7 @@ const seedLevels = async () => {
                 phase_type: "world",
                 options: {
                     introType: "skyfall",
-                    dialogue: ["story.skyfallWarn1", "story.skyfallWarn2"],
+                    dialogue: ["story.stolenVowels1", "story.stolenVowels2"],
                     dialogueModel: "/asset/game_assets/models/sempai.glb",
                     events: ["HoleEvent", "JumpWordEvent", "DoorEvent"]
                 }
@@ -141,7 +169,7 @@ const seedLevels = async () => {
                 phase_type: "world",
                 options: {
                     introType: "random",
-                    dialogue: ["story.postEarthBoss"],
+                    dialogue: ["story.confession1", "story.confession2"],
                     dialogueModel: "/asset/game_assets/models/sempai.glb",
                     events: ["TempoEvent", "HoleEvent", "DoorEvent"]
                 }
@@ -160,7 +188,7 @@ const seedLevels = async () => {
                             triggerType: "time",
                             triggerValue: 5,
                             actionType: "dialogue",
-                            dialogue: ["story.midGameEncourage"],
+                            dialogue: ["story.grumpy1", "story.grumpy2"],
                             dialogueModel: "/asset/game_assets/models/sempai.glb"
                         }
                     ]
@@ -171,6 +199,17 @@ const seedLevels = async () => {
                 phase_type: "world",
                 options: {
                     introType: "random",
+                    dialogue: ["story.gribouilleAnswer"],
+                    dialogueModel: "/asset/game_assets/models/bug.glb",
+                    isSilhouetted: "true",
+                    storyEvents: [
+                        {
+                            triggerType: "distance",
+                            triggerValue: 2,
+                            dialogue: ["story.comeToTalk"],
+                            dialogueModel: "/asset/game_assets/models/sempai.glb"
+                        }
+                    ],
                     events: ["FlameWallEvent", "JumpWordEvent", "DoorEvent"]
                 }
             },
@@ -188,7 +227,7 @@ const seedLevels = async () => {
                             triggerType: "time",
                             triggerValue: 5,
                             actionType: "dialogue",
-                            dialogue: ["story.finalBossWarn1", "story.finalBossWarn2"],
+                            dialogue: ["story.door1", "story.door2"],
                             dialogueModel: "/asset/game_assets/models/sempai.glb"
                         },
                         {

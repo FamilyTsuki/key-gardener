@@ -1,9 +1,4 @@
 export const en = {
-    common: {
-        yes: "Yes",
-        no: "No"
-    },
-
     /* ============================================================
        FAQ SECTION
        ============================================================ */
@@ -26,22 +21,44 @@ export const en = {
        STORY SECTION
        ============================================================ */
     story: {
-        introLevel1: "Welcome to the system. You just took quite a fall.",
-        introLevel2: "I will be your guide. Move forward and type words to clear the obstacles.",
-        hubWelcome1: "These are the creatures corrupting this world.",
-        hubWelcome2: "Focus. Type fast and without errors to survive.",
-        skillTreePrompt1: "You're doing well. It is time to learn.",
-        skillTreePrompt2: "Visit the Dojo in the main menu to train and unlock new skills.",
-        flameWallWarn1: "Watch out! A wall of flames is approaching!",
-        flameWallWarn2: "Type the word quickly to escape.",
-        bugBossWarn1: "I sense a massive presence in the tunnels...",
-        bugBossWarn2: "It's a Corrupted Guardian. Get ready!",
-        skyfallWarn1: "Another drop! The zone is collapsing!",
-        skyfallWarn2: "Dodge the obstacles on your way down.",
-        midGameEncourage: "Your typing speed is improving. You are almost ready.",
-        postEarthBoss: "The Earth Core has been purified. The path is clear, let's move.",
-        finalBossWarn1: "This is it... The heart of the Infection.",
-        finalBossWarn2: "Focus all your energy on the keyboard. This is the final showdown!"
+        // Act 1: the fall (Sempai stays a silhouette until level 4)
+        arrival1: "Landing: 6 out of 10. Not bad for a start.",
+        arrival2: "A white tile? Type its letter, and you move.",
+        arrival3: "Why am I all black? Power saving mode.",
+        scribbles1: "Those are scribbles. They eat letters.",
+        scribbles2: "Not mean. Just very, very rude.",
+        firstCombat1: "Nothing to defend yourself with? Hold on...",
+        firstCombat2: "Here, a spell. Type the word, it makes sparks.",
+        firstCombat3: "Aim well. I mean... type well.",
+        skillTree1: "You earn points by playing. Spend them in the tree.",
+        skillTree2: "Not a pine tree. A spell tree. Less prickly.",
+        lightsOn1: "Right. Let me turn the lights on.",
+        lightsOn2: "There. Handsome, huh?",
+        lightsOn3: "My real name is 34 letters long. Just say Sempai.",
+
+        // Act 2: the descent
+        firewall1: "The firewall! It burns everything it doesn't know.",
+        firewall2: "Like you, for example. Type fast!",
+        gribouilleWho: "W-HWO... WHO ARE YOU?",
+        knowsVoice1: "...",
+        knowsVoice2: "I know that voice.",
+        knowsVoice3: "Careful, it's sending a giant bug!",
+        hole1: "Don't look down.",
+        hole2: "... You looked down.",
+        quarantine1: "This is the quarantine. Nobody ever comes here.",
+        quarantine2: "Well... nobody used to.",
+        stolenVowels1: "_ t_ld y__ t_ r_n!",
+        stolenVowels2: "It stole my vowels. Give them back!",
+
+        // Act 3: the root
+        confession1: "I'm the one who locked the Scribbler away. Long ago.",
+        confession2: "It was tiny. And I forgot to come back.",
+        grumpy1: "Alone in the dark, you get grumpy.",
+        grumpy2: "Me too, a bit. But I have jokes.",
+        gribouilleAnswer: "WILL YOU LOCK ME UP AGAIN?",
+        comeToTalk: "No. This time, we came to talk.",
+        door1: "It's behind there. It will hit hard.",
+        door2: "You type. I cheer. Very loudly."
     },
 
     /* ============================================================
@@ -310,10 +327,13 @@ export const en = {
        ============================================================ */
     engine: {
         introSkip: "Skip",
-        introPrologue: "It started like any other afternoon, playing a great video game...",
-        introDialogue1: "...",
-        introDialogue2: "Is anyone there?",
-        introDialogueIdle: "Well, aren't you coming? Go ahead, click on the rift or press Enter once I'm done speaking to start.",
+        introPrologue: "{day}, {time}. Everything was fine.",
+        introDialogue1: "Scanning... Threat detected: 1 human.",
+        introDialogue2: "Sorry. False alarm. I'm a bit rusty.",
+        introDialogue3: "Psst. Yes, you. Behind the screen.",
+        introDialogue4: "I need someone with fingers.",
+        introDialogue5: "Press Enter. I'll catch you.",
+        introDialogueIdle: "I can see your finger over Enter, you know.",
         trainingWelcome1: "Hello, young survivor! Welcome to my Dojo.",
         trainingWelcome2: "To survive outside, you must master your keyboard. Look at the keys in front of you.",
         trainingWelcome3: "Each color corresponds to a specific finger. Follow them to gain speed and type without looking!",
@@ -346,7 +366,7 @@ export const en = {
         worldPhase: "Exploration (World)",
         voidPhase: "Infinite Void",
         fallPhase: "Free Fall (Fall)",
-        trainingPhase: "Training (Senpai)",
+        trainingPhase: "Training (Sempai)",
         new: "(New)",
         editConfig: "Edit the configurations for this level.",
         deleteLevel: "Delete the level",
@@ -495,6 +515,8 @@ export const en = {
        COMMON SECTION
        ============================================================ */
     common: {
+        yes: "Yes",
+        no: "No",
         confirm: "Confirm",
         cancel: "Cancel",
         skipIndicator: "↵ Enter / Space",
@@ -642,13 +664,14 @@ export const en = {
        ============================================================ */
     boss: {
         earth: {
-            sempai_warn_1: "Alert, my student! The very fabric of the system is overloading...",
-            sempai_warn_2: "This core is concentrating a colossal amount of raw energy. Its discharge beam will sweep the entire sector!",
-            sempai_warn_3: "There is nowhere to run. You must channel the 'protection' protocol on your keyboard to raise an absorption barrier.",
-            sempai_warn_4: "Spam it as fast as possible to expand the shield and contain the impact, or you will be instantly vaporized!",
-            sempai_victory_1: "Impressive, my student! You successfully overloaded the telluric core and mastered your shield.",
-            sempai_victory_2: "Your typing speed and responsiveness are remarkable. But this was only the beginning.",
-            sempai_victory_3: "Come, join me in my dojo to perfect your training!"
+            sempai_warn_1: "Whoa. That big rock is about to fire a beam.",
+            sempai_warn_2: "We can't run. So we protect ourselves.",
+            sempai_warn_3: "Type the shield word. Again and again!",
+            sempai_warn_4: "The faster you type, the bigger it grows.",
+            sempai_victory_1: "Let me tell you a secret.",
+            sempai_victory_2: "I'm the very first antivirus on this computer.",
+            sempai_victory_3: "They replaced me. But nobody uninstalled me.",
+            sempai_victory_4: "So I stayed. I guard the house."
         }
     },
 
@@ -694,32 +717,6 @@ export const en = {
         branchAttack: "ATTACK",
         branchDefense: "DEFENSE",
         branchUtility: "UTILITY"
-    },
-
-    /* ============================================================
-       STORY SECTION
-       ============================================================ */
-    story: {
-        firstCombat1: "It's dangerous here! You have no weapon!",
-        firstCombat2: "Let me teach you your first spell. Type the word 'spark'!",
-        firstCombat3: "You can now cast a Spark. Good luck!",
-        introLevel1: "The system is completely corrupted...",
-        introLevel2: "Prepare to defend yourself. Anomalies are approaching!",
-        hubWelcome1: "Here you are in the Hub. It's a partially secured sector.",
-        hubWelcome2: "Find the door and type the words to access the next zone.",
-        skillTreePrompt1: "Don't forget: as you fight, you earn skill points.",
-        skillTreePrompt2: "Open your Skill Tree to buy new spells. It's vital!",
-        bugBossWarn1: "Warning! A major anomaly is approaching!",
-        bugBossWarn2: "It's a viral subprogram. Don't let it crush you!",
-        flameWallWarn1: "The firewall has gone rogue! If it touches you, it's over.",
-        flameWallWarn2: "Build a word bridge quickly to pass over it!",
-        skyfallWarn1: "The system memory is unstable! Everything is collapsing!",
-        skyfallWarn2: "Look at the ground and dodge the falling blocks!",
-        midGameEncourage: "You're doing well, but the Virus is mutating. Keep your guard up.",
-        earthBossWarn: "The Database Protector has been corrupted!",
-        postEarthBoss: "That was close... Catch your breath here.",
-        finalBossWarn1: "We have reached the Core of the Virus.",
-        finalBossWarn2: "It's now or never. Destroy it to free the system!"
     }
 };
 

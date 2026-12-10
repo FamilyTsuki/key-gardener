@@ -1,9 +1,4 @@
 export const fr = {
-    common: {
-        yes: "Oui",
-        no: "Non"
-    },
-
     /* ============================================================
        FAQ SECTION
        ============================================================ */
@@ -26,22 +21,44 @@ export const fr = {
        STORY SECTION
        ============================================================ */
     story: {
-        introLevel1: "Bienvenue dans le système. Tu viens de faire une sacrée chute.",
-        introLevel2: "Je serai ton guide. Avance et tape les mots pour franchir les obstacles.",
-        hubWelcome1: "Voici les créatures qui corrompent ce monde.",
-        hubWelcome2: "Concentre-toi. Frappe vite et sans erreur pour survivre.",
-        skillTreePrompt1: "Tu te débrouilles bien. Il est temps d'apprendre.",
-        skillTreePrompt2: "Va faire un tour au Dojo dans le menu principal pour t'entraîner et débloquer des compétences.",
-        flameWallWarn1: "Attention ! Un mur de flammes approche !",
-        flameWallWarn2: "Tape le mot rapidement pour t'enfuir.",
-        bugBossWarn1: "Je sens une énorme présence dans les galeries...",
-        bugBossWarn2: "C'est un Gardien Corrompu. Prépare-toi !",
-        skyfallWarn1: "Encore une chute ! La zone s'effondre !",
-        skyfallWarn2: "Esquive les obstacles pendant la descente.",
-        midGameEncourage: "Ton rythme de frappe s'améliore. Tu es presque prêt.",
-        postEarthBoss: "Le Cœur de la Terre a été purifié. Le chemin est dégagé, avançons.",
-        finalBossWarn1: "Nous y sommes... Le cœur de l'Infection.",
-        finalBossWarn2: "Concentre toute ton énergie sur le clavier. C'est l'affrontement final !"
+        // Acte 1 : la chute (Sempai en silhouette jusqu'au niveau 4)
+        arrival1: "Atterrissage : 6 sur 10. Pas mal pour un début.",
+        arrival2: "Une dalle blanche ? Tape sa lettre, et tu avances.",
+        arrival3: "Pourquoi je suis tout noir ? Mode économie d'énergie.",
+        scribbles1: "Ça, ce sont des gribouillis. Ils mangent les lettres.",
+        scribbles2: "Pas méchants. Juste très, très mal élevés.",
+        firstCombat1: "Tu n'as rien pour te défendre ? Attends...",
+        firstCombat2: "Tiens, un sort. Tape le mot, ça fait des étincelles.",
+        firstCombat3: "Vise bien. Enfin... tape bien.",
+        skillTree1: "Tu gagnes des points en jouant. Dépense-les dans l'arbre.",
+        skillTree2: "Pas un sapin. Un arbre à sorts. Ça pique moins.",
+        lightsOn1: "Bon. J'allume la lumière.",
+        lightsOn2: "Voilà. Je suis beau, hein ?",
+        lightsOn3: "Mon vrai nom fait 34 lettres. Dis juste Sempai.",
+
+        // Acte 2 : la descente
+        firewall1: "Le pare-feu ! Il brûle tout ce qu'il ne connaît pas.",
+        firewall2: "Toi, par exemple. Tape vite !",
+        gribouilleWho: "Q-QIU... QUI ES-TU ?",
+        knowsVoice1: "...",
+        knowsVoice2: "Je connais cette voix.",
+        knowsVoice3: "Attention, il nous envoie un gros insecte !",
+        hole1: "Ne regarde pas en bas.",
+        hole2: "... Tu as regardé en bas.",
+        quarantine1: "Ici, c'est la quarantaine. Personne ne vient jamais.",
+        quarantine2: "Enfin... personne ne venait.",
+        stolenVowels1: "J_ t'av_is d_t d_ c_urir !",
+        stolenVowels2: "Il m'a piqué mes voyelles. Rends-les, toi !",
+
+        // Acte 3 : la racine
+        confession1: "Le Gribouille, c'est moi qui l'ai enfermé. Il y a longtemps.",
+        confession2: "Il était tout petit. Et j'ai oublié de revenir.",
+        grumpy1: "Tout seul dans le noir, on devient grognon.",
+        grumpy2: "Moi aussi, un peu. Mais moi, j'ai des blagues.",
+        gribouilleAnswer: "TU VAS M'ENFERMER ENCORE ?",
+        comeToTalk: "Non. Cette fois, on vient parler.",
+        door1: "Derrière, c'est lui. Il va taper fort.",
+        door2: "Toi, tu tapes. Moi, je t'encourage. Très fort."
     },
 
     /* ============================================================
@@ -334,10 +351,13 @@ export const fr = {
        ============================================================ */
     engine: {
         introSkip: "Passer",
-        introPrologue: "Ça a commencé comme une après-midi habituelle, à jouer à un super jeu vidéo...",
-        introDialogue1: "...",
-        introDialogue2: "Il y a quelqu'un ?",
-        introDialogueIdle: "Bah alors, tu viens pas ? Vas-y, clique sur la faille ou appuie sur Entrée une fois que j'aurai fini de parler pour commencer.",
+        introPrologue: "{day}, {time}. Tout allait bien.",
+        introDialogue1: "Analyse... Menace détectée : 1 humain.",
+        introDialogue2: "Pardon. Fausse alerte. Je suis un peu rouillé.",
+        introDialogue3: "Psst. Oui, toi. Derrière l'écran.",
+        introDialogue4: "J'ai besoin de quelqu'un avec des doigts.",
+        introDialogue5: "Appuie sur Entrée. Je t'attrape.",
+        introDialogueIdle: "Je vois ton doigt au-dessus d'Entrée, tu sais.",
         trainingWelcome1: "Bonjour, jeune survivant ! Bienvenue dans mon Dojo.",
         trainingWelcome2: "Pour survivre à l'extérieur, tu vas devoir maîtriser ton clavier. Regarde les touches devant toi.",
         trainingWelcome3: "Chaque couleur correspond à un doigt spécifique. Respecte-les pour gagner en vitesse et taper sans regarder !",
@@ -370,7 +390,7 @@ export const fr = {
         worldPhase: "Exploration (World)",
         voidPhase: "Vide Infini",
         fallPhase: "Chute Libre (Fall)",
-        trainingPhase: "Entraînement (Senpai)",
+        trainingPhase: "Entraînement (Sempai)",
         new: "(Nouveau)",
         editConfig: "Éditez les configurations pour ce niveau.",
         deleteLevel: "Supprimer le niveau",
@@ -519,6 +539,8 @@ export const fr = {
        COMMON SECTION
        ============================================================ */
     common: {
+        yes: "Oui",
+        no: "Non",
         confirm: "Confirmer",
         cancel: "Annuler",
         skipIndicator: "↵ Entrée / Espace",
@@ -698,13 +720,14 @@ export const fr = {
        ============================================================ */
     boss: {
         earth: {
-            sempai_warn_1: "Alerte, mon élève ! La structure même du système est en train de se surcharger...",
-            sempai_warn_2: "Ce noyau concentre une quantité colossale d'énergie brute. Son rayon de décharge va balayer tout le secteur !",
-            sempai_warn_3: "Il n'y a nulle part où fuir. Tu dois canaliser le protocole de 'protection' sur ton clavier pour dresser une barrière d'absorption.",
-            sempai_warn_4: "Spamme-le le plus vite possible pour étendre le bouclier et contenir l'impact, ou tu seras instantanément désintégré !",
-            sempai_victory_1: "Impressionnant, mon élève ! Tu as réussi à surcharger le noyau tellurique et à maîtriser ton bouclier.",
-            sempai_victory_2: "Ta vitesse de frappe et ta réactivité sont remarquables. Mais ce n'était qu'un début.",
-            sempai_victory_3: "Viens, rejoins-moi dans mon dojo pour parfaire ton entraînement !"
+            sempai_warn_1: "Oh là. Ce gros caillou va tirer un rayon.",
+            sempai_warn_2: "On ne peut pas fuir. Alors on se protège.",
+            sempai_warn_3: "Tape le mot du bouclier. Encore et encore !",
+            sempai_warn_4: "Plus tu tapes vite, plus il grandit.",
+            sempai_victory_1: "Je vais te dire un secret.",
+            sempai_victory_2: "Je suis le tout premier antivirus de cet ordinateur.",
+            sempai_victory_3: "On m'a remplacé. Mais personne ne m'a désinstallé.",
+            sempai_victory_4: "Alors je suis resté. Je garde la maison."
         }
     },
     
@@ -724,31 +747,5 @@ export const fr = {
         branchAttack: "ATTAQUE",
         branchDefense: "DÉFENSE",
         branchUtility: "UTILITAIRE"
-    },
-
-    /* ============================================================
-       STORY SECTION
-       ============================================================ */
-    story: {
-        firstCombat1: "C'est dangereux ici ! Tu n'as pas d'arme !",
-        firstCombat2: "Laisse-moi t'apprendre ton premier sort. Tape le mot 'spark' !",
-        firstCombat3: "Tu peux maintenant lancer une Étincelle. Bonne chance !",
-        introLevel1: "Le système est complètement corrompu...",
-        introLevel2: "Prépare-toi à te défendre. Les anomalies arrivent !",
-        hubWelcome1: "Te voilà dans le Hub. C'est un secteur partiellement sécurisé.",
-        hubWelcome2: "Trouve la porte et tape les mots pour accéder à la zone suivante.",
-        skillTreePrompt1: "N'oublie pas : en combattant, tu accumules des points de compétence.",
-        skillTreePrompt2: "Ouvre ton Arbre de Compétences pour acheter de nouveaux sorts. C'est vital !",
-        bugBossWarn1: "Attention ! Une anomalie majeure en approche !",
-        bugBossWarn2: "C'est un sous-programme viral. Ne le laisse pas t'écraser !",
-        flameWallWarn1: "Le pare-feu est devenu fou ! S'il te touche, c'est la fin.",
-        flameWallWarn2: "Construis un pont de mots rapidement pour passer au-dessus !",
-        skyfallWarn1: "La mémoire système est instable ! Tout s'écroule !",
-        skyfallWarn2: "Regarde au sol et esquive les blocs qui tombent !",
-        midGameEncourage: "Tu te débrouilles bien, mais le Virus mute. Ne baisse pas ta garde.",
-        earthBossWarn: "Le Protecteur de la Base de Données a été corrompu !",
-        postEarthBoss: "C'était moins une... Reprends ton souffle ici.",
-        finalBossWarn1: "Nous avons atteint le Cœur du Virus.",
-        finalBossWarn2: "C'est maintenant ou jamais. Détruis-le pour libérer le système !"
     }
 };

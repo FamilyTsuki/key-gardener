@@ -291,7 +291,8 @@ export class SurviveState {
             [
                 "boss.earth.sempai_victory_1",
                 "boss.earth.sempai_victory_2",
-                "boss.earth.sempai_victory_3"
+                "boss.earth.sempai_victory_3",
+                "boss.earth.sempai_victory_4"
             ],
             "/asset/game_assets/models/sempai.glb",
             () => {
